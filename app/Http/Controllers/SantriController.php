@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Santri;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class SantriController extends Controller
@@ -68,16 +69,36 @@ class SantriController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(Request $request, Santri $santri)
     {
-        //
+        $santri->update($request->all());
+        return response()->json(['status'=> true,"data" => $santri,'pesan'=>"Santri berhasil disimpan"],201);
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Santri $santri)
     {
-        //
+        $santri->delete();
+        return response()->json(["status"=> true,"pesan"=> "Santri berhasil dihapus"],205);
+    }
+
+    public function login (Request $request){
+        $request->validate([
+            'nis'=>'required',
+            'password'=> 'required',
+        ]);
+
+        $payload = $request->only(['nis','password']);
+        if(Auth::guard('santri')->attempt($payload)) {
+            $user = Auth::guard('santri')->user();
+            $token = $user->createToken($payload['nis'])->plainTextToken;
+            return response()->json(['status'=> true,'data'=> [
+                'token'=> $token,
+                'user'=>$user ,
+            ]]);
+        }
+        return response()->json(['status'=> false,'pesan'=> 'Nis dan password tidak sesuai']);
     }
 }

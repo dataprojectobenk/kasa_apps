@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Santri;
 use App\Models\User;
 
 return [
@@ -42,6 +43,10 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+        'santri' => [
+            'driver' => 'session',
+            'provider' => 'santri',
+        ],
     ],
 
     /*
@@ -66,6 +71,10 @@ return [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
         ],
+        'santri'=>[
+            'driver' => 'eloquent',
+            'model' => env('AUTH_MODEL', Santri::class),
+        ]
 
         // 'users' => [
         //     'driver' => 'database',

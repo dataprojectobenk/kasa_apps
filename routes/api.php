@@ -26,22 +26,11 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::delete('delete/{id}', 'destroy');
         });
     });
-    Route::prefix('santri')->group(function () {
-        Route::controller(SantriController::class)->group(function(){
-            Route::get('/','index');
-            Route::post('/','store');
-            Route::patch('/update/{id}','update');
-            Route::delete('/delete/{id}','destroy');
-        });
-    });
 
-    Route::prefix('produk')->group(function(){
-        Route::controller(ProdukController::class)->group(function () {
-            Route::get('/','index');
-            Route::post('/','store');
-            Route::patch('/update/{id}','update');
-            Route::delete('/delete/{id}','destroy');
-        });
-    });
+    Route::apiResource('santri', SantriController::class);
+    Route::post('santri/login',[SantriController::class,'login'])->name('login-santri');
+    Route::post('santri/logout',[SantriController::class,'logout'])->name('login-santri');
+
+    Route::apiResource('produk',ProdukController::class);
 
 });

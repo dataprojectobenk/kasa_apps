@@ -7,10 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 use Laravel\Sanctum\HasApiTokens;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
 class Santri extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\SantriFactory> */
-    use HasFactory,HasApiTokens;
+    use HasFactory,HasApiTokens,Notifiable;
 
     public $guarded = [];
 

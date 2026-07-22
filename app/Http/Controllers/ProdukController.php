@@ -10,6 +10,7 @@ class ProdukController extends Controller
 {
     public function index(Request $request)
     {
+        // return response()->json($request->input("cari"));
         $produk = new Produk();
         if ($request->has("cari")) {
             $produk = $produk->where("deskripsi", "like", "%" . $request->input("cari") . "%")->orWhere('kode', 'like', '%' . $request->input('cari') . '%');
@@ -37,7 +38,7 @@ class ProdukController extends Controller
 
     public function update(Request $request, Produk $produk)
     {
-        $produk = $produk->update($request->all());
+        $produk->update($request->all());
         return response()->json(['status' => 'true', 'data' => $produk, 'pesan' => 'Produk berhasil disimpan'], 201);
     }
 
