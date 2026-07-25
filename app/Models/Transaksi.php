@@ -14,7 +14,7 @@ class Transaksi extends Model
     public $guarded = [];
 
     // relasi has many
-    public function detail_transaksi()
+    public function detail()
     {
         return $this->hasMany(DetailTransaksi::class, 'transaksi_id', 'id');
     }
@@ -25,7 +25,7 @@ class Transaksi extends Model
         return $this->belongsTo(Santri::class, 'santri_id', 'id');
     }
 
-    public function user()
+    public function pengguna()
     {
         return $this->belongsTo(User::class, 'pengguna_id', 'id');
     }

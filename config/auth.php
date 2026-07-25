@@ -43,9 +43,13 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+        'sanctum'=>[
+            'driver'=>'sanctum',
+            'provider'=>null,
+        ],
         'santri' => [
-            'driver' => 'session',
-            'provider' => 'santri',
+            'driver' => 'sanctum',
+            'provider' => 'santris',
         ],
     ],
 
@@ -69,11 +73,11 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', User::class),
+            'model' => App\Models\User::class,
         ],
-        'santri'=>[
+        'santris'=>[
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', Santri::class),
+            'model' => App\Models\Santri::class,
         ]
 
         // 'users' => [

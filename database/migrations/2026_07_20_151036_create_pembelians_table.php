@@ -13,10 +13,11 @@ return new class extends Migration
     {
         Schema::create('pembelians', function (Blueprint $table) {
             $table->id();
-            $table->string('kode_trx')->nullable();
+            $table->string('kode_trx')->unique();
             $table->dateTime('tanggal')->nullable();
             $table->decimal('total',12,2)->nullable();
             $table->integer('pengguna_id')->nullable();
+            $table->enum('status', ['completed', 'cancel'])->default('completed');
             $table->timestamps();
         });
     }

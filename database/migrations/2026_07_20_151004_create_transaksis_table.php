@@ -12,12 +12,14 @@ return new class extends Migration {
     {
         Schema::create('transaksis', function (Blueprint $table) {
             $table->id();
-            $table->string('kode_trx')->nullable();
+            $table->string('kode_trx')->unique();
             $table->integer('santri_id')->nullable();
-            $table->dateTime('tanggal')->nullable();
-            $table->decimal('total',12,2)->nullable();
             $table->integer('pengguna_id')->nullable();
+            $table->decimal('total',12,2)->nullable();
+            $table->enum('status', ['PAID', 'VOID'])->default('PAID');
+            $table->timestamp('tanggal');
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

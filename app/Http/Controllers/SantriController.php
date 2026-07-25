@@ -72,7 +72,7 @@ class SantriController extends Controller
     public function update(Request $request, Santri $santri)
     {
         $santri->update($request->all());
-        return response()->json(['status'=> true,"data" => $santri,'pesan'=>"Santri berhasil disimpan"],201);
+        return response()->json(['status' => true, "data" => $santri, 'pesan' => "Santri berhasil disimpan"], 201);
     }
 
     /**
@@ -81,24 +81,36 @@ class SantriController extends Controller
     public function destroy(Santri $santri)
     {
         $santri->delete();
-        return response()->json(["status"=> true,"pesan"=> "Santri berhasil dihapus"],205);
+        return response()->json(["status" => true, "pesan" => "Santri berhasil dihapus"], 205);
     }
 
-    public function login (Request $request){
+    public function login(Request $request)
+    {
         $request->validate([
-            'nis'=>'required',
-            'password'=> 'required',
+            'nis' => 'required',
+            'password' => 'required',
         ]);
 
-        $payload = $request->only(['nis','password']);
-        if(Auth::guard('santri')->attempt($payload)) {
-            $user = Auth::guard('santri')->user();
-            $token = $user->createToken($payload['nis'])->plainTextToken;
-            return response()->json(['status'=> true,'data'=> [
-                'token'=> $token,
-                'user'=>$user ,
-            ]]);
+        $santri = Santri::where('nis', $request->input('nis'))->first();
+        if(! $santri) return response()->json(['status'=>false,'pesan'=>'NIS tidak terdaftar'],401);
+       
+        if (Hash::check($request->password,$santri->password)) {
+          
+            $santri->tokens()->delete();
+            $token = $santri->createToken("user-santri", ["santri"])->plainTextToken;
+            return response()->json([
+                'status' => true,
+                'data' => [
+                    'token' => $token,
+                    'user' => $santri,
+                ]
+            ]);
         }
-        return response()->json(['status'=> false,'pesan'=> 'Nis dan password tidak sesuai']);
+        return response()->json(['status' => false, 'pesan' => 'Password tidak sesuai']);
+    }
+    public function logout(Request $request)
+    {
+        $request->user()->tokens()->delete();
+        return response()->json(['status' => true, 'pesan' => 'Berhasil logout']);
     }
 }

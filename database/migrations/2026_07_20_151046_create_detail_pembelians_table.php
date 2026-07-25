@@ -17,6 +17,7 @@ return new class extends Migration
             $table->integer('produk_id')->nullable();
             $table->decimal('harga_beli',12,2)->nullable();
             $table->integer('jumlah')->nullable();
+            $table->decimal('subtotal',12,2)->nullable();
             $table->timestamps();
         });
     }

@@ -13,18 +13,22 @@ class UserController extends Controller
     {
         $request->validate(['username' => 'required', 'password' => 'required']);
 
-        $credential = $request->only(['username', 'password']);
+        $user = User::where('username', $request->username)->first();
+        if (!$user) return response()->json(['status'=>false,'pesan'=>'Username tidak terdaftar'],401);
 
-        if (Auth::attempt($credential)) {
-            Auth::user()->tokens()->delete();
-            $token = Auth::user()->createToken($request->username)->plainTextToken;
-            return response()->json(['pesan' => 'login berhasil', 'status' => 'true', 'token' => $token], 201);
+        if (Hash::check($request->input('password'),$user->password)) {
+            $user->tokens()->delete();
+            $token = $user->createToken('user-token',['user'])->plainTextToken;
+            return response()->json(['pesan' => 'login berhasil', 'status' => 'true', 'data' =>[
+                'token'=> $token,
+                'user'=>$user,
+            ]], 201);
         }
-        return response()->json(['pesan' => 'gagal login'], 401);
+        return response()->json(['pesan' => 'Password salah'], 401);
     }
     public function logout(Request $request)
     {
-        Auth::user()->tokens()->delete();
+        $request->user()->tokens()->delete();
         return response()->json(['status' => true, 'pesan' => 'Logout berhasil'], 200);
     }
     public function store(Request $request)

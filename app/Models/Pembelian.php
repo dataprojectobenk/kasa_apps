@@ -16,13 +16,13 @@ class Pembelian extends Model
 
     // relasi has many
 
-    public function detail_pembelian()
+    public function detail()
     {
         return $this->hasMany(DetailPembelian::class, 'pembelian_id', 'id');
     }
 
     // belongs to
-    public function user()
+    public function pengguna()
     {
         return $this->belongsTo(User::class, 'pengguna_id', 'id');
     }
@@ -31,7 +31,7 @@ class Pembelian extends Model
     {
         static::creating(function ($model) {
             if (empty($model->kode_trx)) {
-                $model->kode_trx = CodeGenerator::transaksiKodeGenerator('TRX', self::class, 'kode_trx', 4);
+                $model->kode_trx = CodeGenerator::transaksiKodeGenerator('PBL', self::class, 'kode_trx', 4);
             }
         });
     }

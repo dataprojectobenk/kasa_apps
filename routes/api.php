@@ -1,36 +1,73 @@
 <?php
 
+use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\PembelianController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\SantriController;
+use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
 
+Route::prefix('v1')->group(function () {
 
-Route::controller(UserController::class)->group(function () {
-    Route::post('admin/login', 'login');
-    Route::get('admin/logout', 'logout');
+    // Public
+    Route::post('/admin/login', [UserController::class, 'login']);
+    Route::post('/santri/login', [SantriController::class, 'login']);
 
-});
+    Route::middleware('auth:sanctum')->group(function () {
 
-Route::middleware('auth:sanctum')->group(function () {
-    Route::prefix('admin')->group(function () {
-        Route::controller(UserController::class)->group(function () {
-            Route::get('user', 'index');
-            Route::post('user', 'store');
-            Route::patch('update/{id}', 'update');
-            Route::delete('delete/{id}', 'destroy');
+        // ===========================
+        // Admin
+        // ===========================
+        Route::middleware('ability:user')->prefix('admin')->group(function () {
+
+            Route::apiResource('users', UserController::class);
+            Route::apiResource('santri', SantriController::class);
+            Route::apiResource('produk', ProdukController::class);
+
+            Route::prefix('transaksi')->group(function () {
+                Route::get('/', [TransaksiController::class, 'index']);
+                Route::post('/', [TransaksiController::class, 'store']);
+                Route::get('/summary', [TransaksiController::class, 'summary']);
+                Route::get('/{id}', [TransaksiController::class, 'show']);
+                Route::post('/{id}/void', [TransaksiController::class, 'void']);
+                Route::get('/{id}/receipt', [TransaksiController::class, 'receipt']);
+            });
+
+            Route::prefix('pembelian')->group(function () {
+                Route::get('/', [PembelianController::class, 'index']);
+                Route::post('/', [PembelianController::class, 'store']);
+                Route::get('/{id}', [PembelianController::class, 'show']);
+
+                Route::post('/{id}/cancel', [PembelianController::class, 'cancel']);
+                Route::get('/{id}/receipt', [PembelianController::class, 'receipt']);
+            });
+
+            Route::get('/laporan/transaksi', [LaporanController::class, 'transaksi']);
+            Route::post('/logout', [UserController::class, 'logout']);
+        });
+
+        // ===========================
+        // Santri
+        // ===========================
+        Route::middleware('ability:santri')->prefix('santri')->group(function () {
+            Route::get('/profile', [SantriController::class, 'profile']);
+            Route::get('/saldo', [SantriController::class, 'saldo']);
+            Route::get('/transaksi', [SantriController::class, 'history']);
+            Route::get('/transaksi/{id}', [SantriController::class, 'showHistory']);
+            Route::post('/logout', [SantriController::class, 'logout']);
         });
     });
+});
 
-    Route::apiResource('santri', SantriController::class);
-    Route::post('santri/login',[SantriController::class,'login'])->name('login-santri');
-    Route::post('santri/logout',[SantriController::class,'logout'])->name('login-santri');
 
-    Route::apiResource('produk',ProdukController::class);
-
+// Tambahkan di routes/api.php
+Route::middleware('auth:sanctum')->get('/test-token', function (Request $request) {
+    return response()->json([
+        'user' => $request->user(),
+        'token_abilities' => $request->user()->currentAccessToken()->abilities,
+        'has_user_ability' => $request->user()->tokenCan('user'),
+    ]);
 });
