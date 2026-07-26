@@ -42,7 +42,7 @@ class TransaksiController extends Controller
         $transaksi = $query
             ->latest()
             ->paginate(
-                $request->get('per_page', 10)
+                $request->input('per_page', 10)
             );
 
         return response()->json($transaksi);
@@ -136,7 +136,7 @@ class TransaksiController extends Controller
         ]);
     }
 
-    public function void($id)
+    public function void(int $id)
     {
         DB::beginTransaction();
 
@@ -196,7 +196,7 @@ class TransaksiController extends Controller
 
         }
     }
-    public function receipt($id)
+    public function receipt(int $id)
     {
         $transaksi = Transaksi::with([
             'santri',

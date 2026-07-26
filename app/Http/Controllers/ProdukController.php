@@ -33,18 +33,18 @@ class ProdukController extends Controller
         ]);
 
         $produk = Produk::create($request->all());
-        return response()->json(['status' => 'true', 'data' => $produk, 'pesan' => 'Produk berhasil ditambahkan'], 201);
+        return response()->json(['status' => 'true', 'data' => $produk, 'message' => 'Produk berhasil ditambahkan'], 201);
     }
 
     public function update(Request $request, Produk $produk)
     {
         $produk->update($request->all());
-        return response()->json(['status' => 'true', 'data' => $produk, 'pesan' => 'Produk berhasil disimpan'], 201);
+        return response()->json(['status' => 'true', 'data' => $produk, 'message' => 'Produk berhasil disimpan'], 201);
     }
 
     public function destroy(Request $request, Produk $produk)
     {
         $produk = $produk->delete();
-        return response()->json(['status' => 'true', 'pesan' => 'Produk berhasil dihapus'], 205);
+        return response()->json(['status' => 'true', 'message' => 'Produk berhasil dihapus'], 205);
     }
 }

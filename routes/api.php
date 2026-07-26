@@ -26,6 +26,7 @@ Route::prefix('v1')->group(function () {
             Route::apiResource('users', UserController::class);
             Route::apiResource('santri', SantriController::class);
             Route::apiResource('produk', ProdukController::class);
+            Route::post('/santri/{id}/topup', [SantriController::class, 'topup']);
 
             Route::prefix('transaksi')->group(function () {
                 Route::get('/', [TransaksiController::class, 'index']);

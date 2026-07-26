@@ -19,17 +19,17 @@ class UserController extends Controller
         if (Hash::check($request->input('password'),$user->password)) {
             $user->tokens()->delete();
             $token = $user->createToken('user-token',['user'])->plainTextToken;
-            return response()->json(['pesan' => 'login berhasil', 'status' => 'true', 'data' =>[
+            return response()->json(['message' => 'login berhasil', 'status' => 'true', 'data' =>[
                 'token'=> $token,
                 'user'=>$user,
             ]], 201);
         }
-        return response()->json(['pesan' => 'Password salah'], 401);
+        return response()->json(['message' => 'Password salah'], 401);
     }
     public function logout(Request $request)
     {
         $request->user()->tokens()->delete();
-        return response()->json(['status' => true, 'pesan' => 'Logout berhasil'], 200);
+        return response()->json(['status' => true, 'message' => 'Logout berhasil'], 200);
     }
     public function store(Request $request)
     {
@@ -48,29 +48,29 @@ class UserController extends Controller
             'password' => Hash::make('12345')
         ]);
 
-        return response()->json(['status' => true, 'data' => $user, 'pesan' => 'Pengguna berhasil disimpan'], 201);
+        return response()->json(['status' => true, 'data' => $user, 'message' => 'Pengguna berhasil disimpan'], 201);
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request, int $id)
     {
         $user = User::find($id);
         if (!$user)
-            return response()->json(['status' => false, 'pesan' => 'Pengguna tidak ditemukan'], 205);
+            return response()->json(['status' => false, 'message' => 'Pengguna tidak ditemukan'], 205);
 
         // cek ketersediaan username
         $cek = User::where('id', '<>', $id)->where('username', $request->username)->first();
         if ($cek)
-            return response()->json(['status' => false, 'pesan' => 'Username tidak tersedia'], 205);
+            return response()->json(['status' => false, 'message' => 'Username tidak tersedia'], 205);
 
         $user->update($request->all());
-        return response()->json(['status' => true, 'data' => $user, 'pesan' => 'Pengguna berhasil disimpan'], 201);
+        return response()->json(['status' => true, 'data' => $user, 'message' => 'Pengguna berhasil disimpan'], 201);
     }
-    public function destroy(Request $request, $id)
+    public function destroy(Request $request,int $id)
     {
         $user = User::find($id);
         if (!$user)
-            return response()->json(['status' => false, 'pesan' => 'Pengguna tidak ditemukan'], 205);
+            return response()->json(['status' => false, 'message' => 'Pengguna tidak ditemukan'], 205);
         $user->delete();
-        return response()->json(['status' => true, 'data' => $user, 'pesan' => 'Pengguna berhasil dihapus'], 202);
+        return response()->json(['status' => true, 'data' => $user, 'message' => 'Pengguna berhasil dihapus'], 202);
     }
 }
