@@ -12,6 +12,8 @@ import Layout from './components/Layout';
 // import Dashboard from './pages/Dashboard';
 // import PosKasir from './pages/PosKasir';
 import DataSantri from './pages/DataSantri';
+import DataProduk from './pages/DataProduk';
+import PosKasir from './pages/PosKasir';
 
 export default function Main() {
   return (
@@ -38,9 +40,9 @@ export default function Main() {
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
             <Route path="/dashboard" element={<div className="bg-white p-6 rounded-xl shadow-sm"><h1>Dashboard Admin</h1></div>} />
-            <Route path="/kasir" element={<div className="bg-white p-6 rounded-xl shadow-sm"><h1>POS Kasir Santri</h1></div>} />
+            <Route path="/kasir" element={<PosKasir />} />
             <Route path="/santri" element={<DataSantri />} />
-            <Route path="/produk" element={<div className="bg-white p-6 rounded-xl shadow-sm"><h1>Data Produk</h1></div>} />
+            <Route path="/produk" element={<DataProduk />} />
 
             {/* Tambahkan rute lainnya di sini nanti */}
           </Route>

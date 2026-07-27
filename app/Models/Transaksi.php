@@ -35,7 +35,7 @@ class Transaksi extends Model
     {
         static::creating(function ($model) {
             if (empty($model->kode_trx)) {
-                $model->kode = CodeGenerator::transaksiKodeGenerator('TRX', self::class, 'kode_trx', 4);
+                $model->kode_trx = CodeGenerator::transaksiKodeGenerator('TRX', self::class, 'kode_trx', 4);
             }
         });
     }

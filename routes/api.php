@@ -23,6 +23,10 @@ Route::prefix('v1')->group(function () {
         // ===========================
         Route::middleware('ability:user')->prefix('admin')->group(function () {
 
+            // --- ROUTE PENCARIAN (Harus diletakkan sebelum route {id}) ---
+            Route::get('/santri/search', [SantriController::class, 'search']);
+            Route::get('/produk/search', [ProdukController::class, 'search']);
+
             Route::apiResource('users', UserController::class);
             Route::apiResource('santri', SantriController::class);
             Route::apiResource('produk', ProdukController::class);

@@ -28,8 +28,8 @@ class ProdukController extends Controller
         ]);
 
         $request->merge([
-            'kode'=>CodeGenerator::produkKodeGenerator(4),
-            'stok'=>$request->input('stok',0)
+            'kode' => CodeGenerator::produkKodeGenerator(4),
+            'stok' => $request->input('stok', 0)
         ]);
 
         $produk = Produk::create($request->all());
@@ -45,6 +45,50 @@ class ProdukController extends Controller
     public function destroy(Request $request, Produk $produk)
     {
         $produk = $produk->delete();
-        return response()->json(['status' => 'true', 'message' => 'Produk berhasil dihapus'], 205);
+        return response()->json(['status' => 'true', 'message' => 'Produk berhasil dihapus']);
+    }
+
+    // --- Cari Data Produk untuk Kasir ---
+    public function search(Request $request)
+    {
+        $keyword = $request->query('q');
+
+        if (!$keyword) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Keyword pencarian tidak boleh kosong.'
+            ], 400);
+        }
+
+        // 1. Pencarian Prioritas (Exact Match): Untuk Barcode Scanner
+        $produk = Produk::where('kode', $keyword)->first();
+
+        if ($produk) {
+            return response()->json([
+                'status' => true,
+                'message' => 'Produk ditemukan.',
+                'tipe_hasil' => 'exact', // Frontend bisa langsung memasukkan ini ke Keranjang (Cart)
+                'data' => [$produk] // Tetap dibungkus array agar struktur data seragam saat diolah React
+            ]);
+        }
+
+        // 2. Pencarian Alternatif (Partial Match): Jika Kasir mengetik nama barang manual
+        $produks = Produk::where('deskripsi', 'like', "%{$keyword}%")
+            ->limit(10)
+            ->get();
+
+        if ($produks->isNotEmpty()) {
+            return response()->json([
+                'status' => true,
+                'message' => 'Produk ditemukan.',
+                'tipe_hasil' => 'list', // Frontend harus menampilkan daftar pilihan barang
+                'data' => $produks
+            ]);
+        }
+
+        return response()->json([
+            'status' => false,
+            'message' => 'Produk tidak ditemukan atau belum terdaftar.'
+        ], 404);
     }
 }

@@ -235,4 +235,52 @@ class SantriController extends Controller
             ], 500);
         }
     }
+    // --- Cari Data Santri untuk Kasir ---
+    public function search(Request $request)
+    {
+        $keyword = $request->query('q');
+
+        if (!$keyword) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Keyword pencarian tidak boleh kosong.'
+            ], 400);
+        }
+
+        // 1. Pencarian Prioritas (Exact Match): Untuk Scanner RFID atau ketik NIS
+        // Menggunakan first() karena RFID dan NIS bersifat unik (hanya 1 orang)
+        $santri = Santri::where('rfid_tag', $keyword)
+            ->orWhere('nis', $keyword)
+            ->first();
+
+        if ($santri) {
+            return response()->json([
+                'status' => true,
+                'message' => 'Santri ditemukan.',
+                'tipe_hasil' => 'exact', // Penanda untuk frontend bahwa ini hasil scan langsung
+                'data' => $santri
+            ]);
+        }
+
+        // 2. Pencarian Alternatif (Partial Match): Jika Kasir mengetik nama manual
+        // Menggunakan get() karena bisa mengembalikan lebih dari 1 orang dengan nama mirip
+        $santriByName = Santri::where('nama', 'like', "%{$keyword}%")
+            ->limit(10) // Batasi 10 agar respons API tetap ringan
+            ->get();
+
+        if ($santriByName->isNotEmpty()) {
+            return response()->json([
+                'status' => true,
+                'message' => 'Santri ditemukan berdasarkan nama.',
+                'tipe_hasil' => 'list', // Penanda untuk frontend untuk menampilkan dropdown/modal pilihan
+                'data' => $santriByName
+            ]);
+        }
+
+        // Jika tidak ketemu sama sekali
+        return response()->json([
+            'status' => false,
+            'message' => 'Data santri tidak ditemukan.'
+        ], 404);
+    }
 }
