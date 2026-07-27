@@ -14,6 +14,7 @@ import Layout from './components/Layout';
 import DataSantri from './pages/DataSantri';
 import DataProduk from './pages/DataProduk';
 import PosKasir from './pages/PosKasir';
+import PembelianList from './pages/PembelianList';
 
 export default function Main() {
   return (
@@ -43,6 +44,7 @@ export default function Main() {
             <Route path="/kasir" element={<PosKasir />} />
             <Route path="/santri" element={<DataSantri />} />
             <Route path="/produk" element={<DataProduk />} />
+            <Route path="/pembelian" element={<PembelianList />} />
 
             {/* Tambahkan rute lainnya di sini nanti */}
           </Route>

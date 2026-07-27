@@ -15,8 +15,8 @@ class PembelianController extends Controller
     public function index(Request $request)
     {
         $query = Pembelian::with([
-            'pengguna:id,name',
-            'detail.produk:id,kode_produk,nama_produk'
+            'pengguna:id,nama',
+            'detail.produk:id,kode,deskripsi'
         ]);
 
         if ($request->filled('search')) {
@@ -32,7 +32,7 @@ class PembelianController extends Controller
 
         $data = $query
             ->latest()
-            ->paginate($request->get('per_page', 10));
+            ->paginate($request->input('per_page', 10));
 
         return response()->json([
             'success' => true,
@@ -123,14 +123,14 @@ class PembelianController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Detail pembelian.',
-            'data' => $pembelian->with([
-                'pengguna:id,nama',
-                'detail.produk:id,kode,deskripsi,stok'
-            ])->get()
+            'data' => $pembelian->load([
+                'pengguna:id,name',
+                'detail.produk:id,kode_produk,nama_produk'
+            ])
         ]);
     }
 
-    public function cancel($id)
+    public function cancel(int $id)
     {
         DB::beginTransaction();
 
@@ -182,7 +182,7 @@ class PembelianController extends Controller
         }
     }
 
-    public function receipt($id)
+    public function receipt(int $id)
     {
         $pembelian = Pembelian::with([
             'pengguna:id,nama',
