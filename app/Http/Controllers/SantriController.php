@@ -253,6 +253,7 @@ class SantriController extends Controller
             ->orWhere('nis', $keyword)
             ->first();
 
+
         if ($santri) {
             return response()->json([
                 'status' => true,

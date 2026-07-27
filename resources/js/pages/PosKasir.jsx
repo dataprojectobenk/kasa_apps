@@ -6,7 +6,10 @@ import { formatRupiah } from '../utils/format';
 
 export default function PosKasir() {
 
-    
+    // State untuk Modal Pencarian Produk (Tipe List)
+    const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+    const [searchResults, setSearchResults] = useState([]);
+
     // State Kasir
     const [santri, setSantri] = useState(null);
     const [cart, setCart] = useState([]);
@@ -47,22 +50,39 @@ export default function PosKasir() {
         }
     };
 
-    // --- LOGIKA SCAN BARANG ---
+    // --- LOGIKA SCAN BARANG (UPDATE) ---
     const handleScanProduk = async (e) => {
         if (e.key === 'Enter' && inputProduk.trim() !== '') {
             try {
                 const response = await api.get(`/admin/produk/search?q=${inputProduk}`);
-                if (response.data.status && response.data.tipe_hasil === 'exact') {
-                    const produkInfo = response.data.data[0];
-                    addToCart(produkInfo);
-                    setInputProduk('');
-                } else {
-                    toast.info('Barang tidak ditemukan atau butuh pencarian spesifik.');
+
+                if (response.data.status) {
+                    if (response.data.tipe_hasil === 'exact') {
+                        // Jika hasil scan barcode presisi 1 barang
+                        addToCart(response.data.data[0]);
+                        setInputProduk('');
+                    } else if (response.data.tipe_hasil === 'list') {
+                        // Jika hasil ketikan manual & memunculkan banyak barang
+                        setSearchResults(response.data.data);
+                        setIsSearchModalOpen(true);
+                    }
                 }
             } catch (error) {
-                toast.error(error.response?.data?.pesan || 'Produk tidak terdaftar.');
+                toast.error(error.response?.data?.pesan || 'Produk tidak ditemukan.');
             }
         }
+    };
+
+    // --- LOGIKA PILIH DARI MODAL LIST ---
+    const handlePilihDariList = (produk) => {
+        addToCart(produk);
+        setIsSearchModalOpen(false); // Tutup modal
+        setInputProduk('');          // Kosongkan inputan "susu" tadi
+
+        // UX Pro: Kembalikan kursor ke input scan agar kasir bisa langsung lanjut kerja
+        setTimeout(() => {
+            inputProdukRef.current?.focus();
+        }, 100);
     };
 
     // --- LOGIKA KERANJANG (CART) ---
@@ -144,6 +164,74 @@ export default function PosKasir() {
     return (
         <div className="flex flex-col lg:flex-row gap-6 h-[calc(100vh-8rem)]">
 
+            {/* =========================================
+          MODAL PENCARIAN PRODUK (TIPE LIST)
+      ========================================= */}
+            {isSearchModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 transition-opacity">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl mx-4 overflow-hidden animate-fade-in-up">
+
+                        {/* Modal Header */}
+                        <div className="flex justify-between items-center px-6 py-4 border-b border-slate-200 bg-slate-50">
+                            <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                Pilih Produk untuk "{inputProduk}"
+                            </h3>
+                            <button
+                                onClick={() => {
+                                    setIsSearchModalOpen(false);
+                                    inputProdukRef.current?.focus(); // Balikkan fokus jika batal
+                                }}
+                                className="text-slate-400 hover:text-red-500 transition-colors p-1"
+                            >
+                                <FaTimesCircle className="text-2xl" />
+                            </button>
+                        </div>
+
+                        {/* Modal Body: Tabel Pilihan */}
+                        <div className="max-h-96 overflow-y-auto p-4">
+                            <table className="w-full text-sm text-left text-slate-600">
+                                <thead className="text-xs uppercase bg-slate-100 text-slate-700 sticky top-0 shadow-sm">
+                                    <tr>
+                                        <th className="px-4 py-3">Kode</th>
+                                        <th className="px-4 py-3">Nama Produk</th>
+                                        <th className="px-4 py-3 text-right">Harga Jual</th>
+                                        <th className="px-4 py-3 text-center">Stok</th>
+                                        <th className="px-4 py-3 text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {searchResults.map((item) => (
+                                        <tr key={item.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                                            <td className="px-4 py-3 font-mono text-xs">{item.kode}</td>
+                                            <td className="px-4 py-3 font-medium">{item.deskripsi}</td>
+                                            <td className="px-4 py-3 text-right text-emerald-600 font-semibold">
+                                                {formatRupiah(item.harga_jual)}
+                                            </td>
+                                            <td className="px-4 py-3 text-center">
+                                                <span className={`px-2 py-1 rounded text-xs font-bold ${item.stok > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
+                                                    }`}>
+                                                    {item.stok}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-3 text-center">
+                                                <button
+                                                    onClick={() => handlePilihDariList(item)}
+                                                    disabled={item.stok < 1} // Kunci tombol jika stok kosong
+                                                    className="px-3 py-1.5 bg-emerald-600 text-white rounded text-xs font-medium hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                                >
+                                                    {item.stok < 1 ? 'Habis' : 'Pilih'}
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                    </div>
+                </div>
+            )}
+            
             {/* =========================================
           KOLOM KIRI: KERANJANG & SCAN BARANG
       ========================================= */}
