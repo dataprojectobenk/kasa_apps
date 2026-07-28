@@ -20,12 +20,13 @@ export default function Layout() {
 
     // Definisi Menu Navigasi
     const menus = [
-        { title: 'Dashboard', path: '/dashboard', icon: <FaHome /> },
-        { title: 'POS Kasir', path: '/kasir', icon: <FaCashRegister /> },
-        { title: 'Data Santri', path: '/santri', icon: <FaUsers /> },
-        { title: 'Data Produk', path: '/produk', icon: <FaBox /> },
-        { title: 'Pembelian (Restock)', path: '/pembelian', icon: <FaShoppingCart /> },
-        { title: 'Laporan', path: '/laporan', icon: <FaChartBar /> },
+        { title: 'Dashboard', path: '/dashboard', icon: <FaHome />, role: ['m'] },
+        { title: 'Dashboard', path: '/dashboard-kasir', icon: <FaHome />, role: ['k'] },
+        { title: 'POS Kasir', path: '/kasir', icon: <FaCashRegister />, role: ['m', 'k'] },
+        { title: 'Data Santri', path: '/santri', icon: <FaUsers />, role: ['m'] },
+        { title: 'Data Produk', path: '/produk', icon: <FaBox />, role: ['m'] },
+        { title: 'Pembelian (Restock)', path: '/pembelian', icon: <FaShoppingCart />, role: ['m'] },
+        { title: 'Laporan', path: '/laporan', icon: <FaChartBar />, role: ['m', 'k'] },
     ];
 
     const handleLogout = () => {
@@ -55,12 +56,13 @@ export default function Layout() {
                         {menus.map((menu, index) => {
                             const isActive = location.pathname.includes(menu.path);
                             return (
+                                menu.role.includes(user.role) &&
                                 <li key={index}>
                                     <Link
                                         to={menu.path}
                                         className={`flex items-center px-3 py-3 rounded-lg transition-colors duration-200 ${isActive
-                                                ? 'bg-emerald-600 text-white'
-                                                : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                            ? 'bg-emerald-600 text-white'
+                                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                                             }`}
                                     >
                                         <span className="text-xl shrink-0">{menu.icon}</span>

@@ -16,6 +16,8 @@ import PosKasir from './pages/PosKasir';
 import PembelianList from './pages/PembelianList';
 import DashboardAdmin from './pages/DashboardAdmin';
 import DashboardKasir from './pages/DashboardKasir';
+import DataTransaksi from './pages/DataTransaksi';
+import StrukKasir from './pages/StrukKasir';
 
 // Komponen Pembantu untuk Redirect Default Berdasarkan Role
 const RootRedirect = () => {
@@ -39,6 +41,9 @@ export default function Main() {
       <Routes>
         {/* === PUBLIC ROUTES === */}
         <Route path="/login" element={<Login />} />
+        <Route element={<ProtectedRoute allowedRoles={['m', 'k']} />}>
+          <Route path="/print-struk/:id" element={<StrukKasir />} />
+        </Route>
 
         {/* === PROTECTED ROUTES & LAYOUT WRAPPER === */}
         {/* Semua halaman di dalam blok ini akan dibungkus oleh Layout (Sidebar + Topbar) */}
@@ -52,6 +57,7 @@ export default function Main() {
           ------------------------------------------------------------- */}
           <Route element={<ProtectedRoute allowedRoles={['m', 'k']} />}>
             <Route path="/kasir" element={<PosKasir />} />
+            <Route path="/laporan" element={<DataTransaksi />} />
           </Route>
 
           {/* -------------------------------------------------------------

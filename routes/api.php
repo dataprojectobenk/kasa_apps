@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\LaporanTransaksiController;
 use App\Http\Controllers\PembelianController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\SantriController;
@@ -27,7 +28,9 @@ Route::prefix('v1')->group(function () {
             // --- ROUTE PENCARIAN (Harus diletakkan sebelum route {id}) ---
             Route::get('/santri/search', [SantriController::class, 'search']);
             Route::get('/produk/search', [ProdukController::class, 'search']);
-            Route::get('dashboard/stats',[DashboardController::class,'index']);
+            Route::get('dashboard/stats', [DashboardController::class, 'index']);
+            Route::get('laporan/transaksi', [LaporanTransaksiController::class, 'index']);
+            Route::get('laporan/transaksi/{id}', [LaporanTransaksiController::class, 'show']);
 
             Route::apiResource('users', UserController::class);
             Route::apiResource('santri', SantriController::class);
@@ -52,7 +55,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/{id}/receipt', [PembelianController::class, 'receipt']);
             });
 
-            Route::get('/laporan/transaksi', [LaporanController::class, 'transaksi']);
+            // Route::get('/laporan/transaksi', [LaporanController::class, 'transaksi']);
             Route::post('/logout', [UserController::class, 'logout']);
         });
 

@@ -140,6 +140,8 @@ export default function PosKasir() {
             const response = await api.post('/admin/transaksi', payload);
 
             if (response.data.status) {
+                console.log(response.data)
+                const transaksiId = response.data.data.transaksi.id;
                 toast.success(
                     <div className="text-center">
                         <h3 className="font-bold text-lg">Pembayaran Sukses! 🎉</h3>
@@ -147,7 +149,9 @@ export default function PosKasir() {
                     </div>,
                     { position: 'top-center', autoClose: 4000 }
                 );
-
+                if (window.confirm('Cetak struk untuk transaksi ini?')) {
+                    window.open(`/print-struk/${transaksiId}`, '_blank');
+                }
                 // Reset State untuk antrean berikutnya
                 setCart([]);
                 setSantri(null);
@@ -231,7 +235,7 @@ export default function PosKasir() {
                     </div>
                 </div>
             )}
-            
+
             {/* =========================================
           KOLOM KIRI: KERANJANG & SCAN BARANG
       ========================================= */}
