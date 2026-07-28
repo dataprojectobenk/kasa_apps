@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PembelianController;
 use App\Http\Controllers\ProdukController;
@@ -26,6 +27,7 @@ Route::prefix('v1')->group(function () {
             // --- ROUTE PENCARIAN (Harus diletakkan sebelum route {id}) ---
             Route::get('/santri/search', [SantriController::class, 'search']);
             Route::get('/produk/search', [ProdukController::class, 'search']);
+            Route::get('dashboard/stats',[DashboardController::class,'index']);
 
             Route::apiResource('users', UserController::class);
             Route::apiResource('santri', SantriController::class);

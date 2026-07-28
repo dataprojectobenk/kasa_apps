@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { FaUser, FaLock, FaStore } from 'react-icons/fa';
 import api from '../services/api';
-import { setAuth } from '../utils/auth';
+import { setAuth,getUser } from '../utils/auth';
 
 export default function Login() {
     const [formData, setFormData] = useState({ username: '', password: '' });
@@ -27,7 +27,7 @@ export default function Login() {
                 toast.success( message || 'Login Berhasil!');
 
                 // Redirect berdasarkan kebutuhan dashboard
-                navigate('/dashboard');
+                navigate(`${getUser().role =='m'?'/dashboard':'/dashboard-kasir'}`);
             } else {
                 toast.error( message || 'Login gagal, periksa kembali akun Anda.');
             }
