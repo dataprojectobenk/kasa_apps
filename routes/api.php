@@ -4,6 +4,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LaporanTransaksiController;
 use App\Http\Controllers\PembelianController;
+use App\Http\Controllers\PortalSantriController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\SantriController;
 use App\Http\Controllers\TransaksiController;
@@ -16,7 +17,7 @@ Route::prefix('v1')->group(function () {
 
     // Public
     Route::post('/admin/login', [UserController::class, 'login']);
-    Route::post('/santri/login', [SantriController::class, 'login']);
+    Route::post('/santri/login', [PortalSantriController::class, 'login']);
 
     Route::middleware('auth:sanctum')->group(function () {
 
@@ -63,11 +64,12 @@ Route::prefix('v1')->group(function () {
         // Santri
         // ===========================
         Route::middleware('ability:santri')->prefix('santri')->group(function () {
-            Route::get('/profile', [SantriController::class, 'profile']);
-            Route::get('/saldo', [SantriController::class, 'saldo']);
-            Route::get('/transaksi', [SantriController::class, 'history']);
-            Route::get('/transaksi/{id}', [SantriController::class, 'showHistory']);
-            Route::post('/logout', [SantriController::class, 'logout']);
+            Route::get('/profile', [PortalSantriController::class, 'profile']);
+            Route::get('/saldo', [PortalSantriController::class, 'saldo']);
+            Route::get('/transaksi', [PortalSantriController::class, 'history']);
+            Route::get('/transaksi/{id}', [PortalSantriController::class, 'showHistory']);
+            Route::post('/update-password', [PortalSantriController::class, 'updatePassword']); // Fitur Baru
+            Route::post('/logout', [PortalSantriController::class, 'logout']);
         });
     });
 });
