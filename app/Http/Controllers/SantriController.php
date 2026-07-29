@@ -44,7 +44,8 @@ class SantriController extends Controller
         ]);
         $payload = [
             'password' => Hash::make($request->input('password', 1234)),
-            'pin' => Hash::make($request->input('pin', 1234))
+            'pin' => Hash::make($request->input('pin', 1234)),
+            'saldo'=> $request->input('saldo',0)
         ];
         $request->merge($payload);
 
