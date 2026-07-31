@@ -47,7 +47,7 @@ export default function DashboardAdmin() {
         labels: stats.chartData.map(d => d.tanggal),
         datasets: [
             {
-                label: 'Uang Keluar (Penjualan Koperasi)',
+                label: 'Uang Keluar (Penjualan Kantin)',
                 data: stats.chartData.map(d => d.penjualan),
                 borderColor: '#10b981', // Emerald 500
                 backgroundColor: 'rgba(16, 185, 129, 0.5)',
@@ -85,7 +85,7 @@ export default function DashboardAdmin() {
         <div className="space-y-6">
             <div>
                 <h2 className="text-2xl font-bold text-slate-800">Dashboard Manajemen</h2>
-                <p className="text-sm text-slate-500">Overview finansial Koperasi Pesantren Mafatih.</p>
+                <p className="text-sm text-slate-500">Overview finansial Kantin Pesantren Mafatih.</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

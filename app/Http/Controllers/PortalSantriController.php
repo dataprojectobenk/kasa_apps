@@ -93,7 +93,7 @@ class PortalSantriController extends Controller
         return response()->json(['status' => true, 'data' => ['data' => $mutasi]]);
     }
 
-    public function showHistory(Request $request, $id)
+    public function showHistory(Request $request,int $id)
     {
         $transaksi = Transaksi::with('detail.produk:id,kode,deskripsi')
             ->where('santri_id', $request->user()->id)

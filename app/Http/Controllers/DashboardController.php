@@ -70,7 +70,7 @@ class DashboardController extends Controller
             $displayDate = $date->format('d M');
 
             $dailySales = Transaksi::whereDate('created_at', $dateString)
-                ->where('status', 'Paid')
+                ->where('status', 'PAID')
                 ->sum('total');
 
             $dailyTopUp = TopupHistory::whereDate('tanggal', $dateString)

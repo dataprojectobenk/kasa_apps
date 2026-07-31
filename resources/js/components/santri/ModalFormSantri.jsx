@@ -9,8 +9,8 @@ export default function ModalFormSantri({ isOpen, onClose, onSuccess, editData }
         nis: '',
         nama: '',
         rfid_tag: '',
-        pin: '',
-        password: '',
+        pin: '123456',
+        password: 'password',
         limit_trx: 50000,
     };
 
