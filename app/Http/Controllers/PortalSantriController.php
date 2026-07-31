@@ -68,12 +68,29 @@ class PortalSantriController extends Controller
     {
         $user = $request->user();
 
-        // Mengambil riwayat belanja di koperasi
         $transaksi = Transaksi::where('santri_id', $user->id)
-            ->latest()
-            ->paginate(10);
+            ->select('id', 'kode_trx', 'total as nominal', 'saldo_akhir', 'created_at') // Tambahkan saldo_akhir
+            ->get()
+            ->map(function ($item) {
+                $item->jenis = 'keluar';
+                $item->keterangan = 'Belanja Kantin';
+                return $item;
+            });
 
-        return response()->json(['status' => true, 'data' => $transaksi]);
+        $topup = \App\Models\TopupHistory::where('santri_id', $user->id)
+            ->where('status', 'Berhasil')
+            ->select('id', 'id as kode_trx', 'nominal', 'saldo_akhir', 'created_at') // Tambahkan saldo_akhir
+            ->get()
+            ->map(function ($item) {
+                $item->jenis = 'masuk';
+                $item->keterangan = 'Top Up Saldo';
+                $item->kode_trx = 'TU-' . str_pad($item->id, 5, '0', STR_PAD_LEFT);
+                return $item;
+            });
+
+        $mutasi = $transaksi->concat($topup)->sortByDesc('created_at')->values();
+
+        return response()->json(['status' => true, 'data' => ['data' => $mutasi]]);
     }
 
     public function showHistory(Request $request, $id)
@@ -112,5 +129,24 @@ class PortalSantriController extends Controller
         $user->tokens()->delete();
 
         return response()->json(['status' => true, 'message' => 'Password berhasil diperbarui. Silakan login kembali.']);
+    }
+
+    public function updateLimit(Request $request)
+    {
+        $request->validate([
+            'limit_trx' => 'required|numeric|min:0'
+        ], [
+            'limit_trx.min' => 'Limit transaksi tidak boleh kurang dari Rp 0.'
+        ]);
+
+        $user = $request->user();
+        $user->limit_trx = $request->limit_trx;
+        $user->save();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Limit transaksi harian berhasil diperbarui.',
+            'data' => ['limit_trx' => $user->limit_trx]
+        ]);
     }
 }

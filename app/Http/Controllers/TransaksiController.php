@@ -113,14 +113,17 @@ class TransaksiController extends Controller
             DB::beginTransaction();
 
             // Buat Kode Transaksi (Misal: TRX-20260727-0001)
-           
+            // C. Potong Saldo Santri & Tambahkan Riwayat Total Belanja
+            $santri->decrement('saldo', $totalBelanja);
+            $saldoSisa = $santri->fresh()->saldo;
 
             // A. Simpan Header Transaksi Utama
             $transaksi = Transaksi::create([
-                
+
                 'santri_id' => $santri->id,
                 'pengguna_id' => Auth::id() ?? 1, // ID Kasir (fallback 1 jika testing tanpa token)
                 'total' => $totalBelanja,
+                'saldo_akhir' => $saldoSisa,
                 'status' => 'PAID',
                 'tanggal' => now(),
             ]);
@@ -139,8 +142,7 @@ class TransaksiController extends Controller
                 Produk::where('id', $detail['produk_id'])->decrement('stok', $detail['jumlah']);
             }
 
-            // C. Potong Saldo Santri & Tambahkan Riwayat Total Belanja
-            $santri->decrement('saldo', $totalBelanja);
+
             $santri->increment('total_trx', $totalBelanja); // Akumulasi total transaksi (sepanjang masa)
 
             DB::commit();

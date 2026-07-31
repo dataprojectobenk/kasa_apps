@@ -45,7 +45,7 @@ class SantriController extends Controller
         $payload = [
             'password' => Hash::make($request->input('password', 1234)),
             'pin' => Hash::make($request->input('pin', 1234)),
-            'saldo'=> $request->input('saldo',0)
+            'saldo' => $request->input('saldo', 0)
         ];
         $request->merge($payload);
 
@@ -198,20 +198,21 @@ class SantriController extends Controller
         try {
             DB::beginTransaction();
 
-            // A. Catat ke tabel topup_histories
-            $topup = TopupHistory::create([
-                'santri_id' => $santri->id,
-                'pengguna_id' => Auth::id(), // ID Admin/Kasir dari token JWT/Sanctum
-                'tanggal' => now(),
-                'nominal' => $request->nominal,
-                'status' => 'Berhasil' // Sesuai tipe data varchar di ERD
-            ]);
-
-            // B. Tambahkan nominal ke saldo santri
-            // increment() adalah fungsi bawaan Laravel yang sangat aman untuk race-condition
+            // 1. Tambahkan nominal ke saldo santri terlebih dahulu
             $santri->increment('saldo', $request->nominal);
 
-            // Jika semua berhasil, simpan permanen ke database
+            // 2. Ambil nilai saldo terbaru yang sudah di-update
+            $saldoBaru = $santri->fresh()->saldo;
+
+            // 3. Catat ke history beserta saldo akhirnya
+            $topup = TopupHistory::create([
+                'santri_id' => $santri->id,
+                'pengguna_id' => Auth::id(),
+                'tanggal' => now(),
+                'nominal' => $request->nominal,
+                'saldo_akhir' => $saldoBaru, // <-- FITUR BARU
+                'status' => 'Berhasil'
+            ]);
             DB::commit();
 
             return response()->json([

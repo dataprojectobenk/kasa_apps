@@ -70,6 +70,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/transaksi/{id}', [PortalSantriController::class, 'showHistory']);
             Route::post('/update-password', [PortalSantriController::class, 'updatePassword']); // Fitur Baru
             Route::post('/logout', [PortalSantriController::class, 'logout']);
+            Route::post('/update-limit', [PortalSantriController::class, 'updateLimit']);
         });
     });
 });
