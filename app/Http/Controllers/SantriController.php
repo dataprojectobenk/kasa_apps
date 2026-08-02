@@ -422,4 +422,34 @@ class SantriController extends Controller
             'data' => $topups
         ]);
     }
+
+    public function getForPrint(Request $request)
+    {
+        $query = Santri::query();
+
+        // Jika dikirim list ID spesifik (misal dari checkbox yang dipilih)
+        if ($request->filled('ids')) {
+            $ids = explode(',', $request->ids);
+            $query->whereIn('id', $ids);
+        } 
+        // Jika difilter berdasarkan kelas
+        elseif ($request->filled('kelas') && $request->kelas !== 'Semua') {
+            $query->where('tingkat_kelas', $request->kelas);
+        }
+
+        // Pencarian opsional
+        if ($request->filled('search')) {
+            $query->where(function($q) use ($request) {
+                $q->where('nama', 'like', '%' . $request->search . '%')
+                  ->orWhere('nis', 'like', '%' . $request->search . '%');
+            });
+        }
+
+        $santris = $query->orderBy('tingkat_kelas')->orderBy('nama')->get();
+
+        return response()->json([
+            'status' => true,
+            'data' => $santris
+        ]);
+    }
 }

@@ -20,6 +20,10 @@ import DataTransaksi from './pages/DataTransaksi';
 import StrukKasir from './pages/StrukKasir';
 import LaporanTopUp from './pages/LaporanTopUp';
 import LaporanKeuangan from './pages/LaporanKeurangan';
+import ManajemenPengguna from './pages/ManajemenPengguna';
+import CetakKartuSantri from './pages/CetakKartuSantri';
+import PrintBarcode from './pages/PrintBarcode';
+import FormGantiPassword from './pages/FormGantiPassword';
 
 // Komponen Pembantu untuk Redirect Default Berdasarkan Role
 const RootRedirect = () => {
@@ -45,6 +49,7 @@ export default function Main() {
         <Route path="/login" element={<Login />} />
         <Route element={<ProtectedRoute allowedRoles={['m', 'k']} />}>
           <Route path="/print-struk/:id" element={<StrukKasir />} />
+          <Route path="/print-barcode" element={<PrintBarcode />} />
         </Route>
 
         {/* === PROTECTED ROUTES & LAYOUT WRAPPER === */}
@@ -62,6 +67,8 @@ export default function Main() {
             <Route path="/laporan" element={<DataTransaksi />} />
             <Route path='/topup-laporan' element={<LaporanTopUp />}/>
             <Route path='/keuangan-laporan' element={<LaporanKeuangan />}/>
+            <Route path='/cetak-kartu' element={<CetakKartuSantri />}/>
+            <Route path='/ganti-password' element={<FormGantiPassword />}/>
           </Route>
 
           {/* -------------------------------------------------------------
@@ -77,6 +84,7 @@ export default function Main() {
             <Route path="/santri" element={<DataSantri />} />
             <Route path="/produk" element={<DataProduk />} />
             <Route path="/pembelian" element={<PembelianList />} />
+            <Route path='/manajemen-user' element={<ManajemenPengguna />}/>
             {/* Tambahkan rute khusus admin/manager lainnya di sini nanti */}
           </Route>
           <Route element={<ProtectedRoute allowedRoles={['k']} />}>

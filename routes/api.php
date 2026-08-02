@@ -34,13 +34,16 @@ Route::prefix('v1')->group(function () {
             Route::get('laporan/transaksi/{id}', [LaporanTransaksiController::class, 'show']);
             Route::get('laporan/bulanan', [LaporanController::class, 'laporanBulanan']);
             Route::get('laporan/topup', [SantriController::class,'riwayatTopup']);
-
-            Route::apiResource('users', UserController::class);
-            Route::apiResource('santri', SantriController::class);
-            Route::apiResource('produk', ProdukController::class);
-            Route::post('/santri/{id}/topup', [SantriController::class, 'topup']);
             Route::post('/santri/import-json', [SantriController::class, 'importjson']);
-            Route::post('topup/{id}/cancel', [SantriController::class,'cancelTopup']);
+            Route::get('/santri/print-filter', [SantriController::class,'getForPrint']);
+            Route::post('/users/change-password', [UserController::class,'changePassword']);
+
+            Route::apiResource('/users', UserController::class);
+            Route::apiResource('/santri', SantriController::class);
+            Route::apiResource('/produk', ProdukController::class);
+            Route::post('/santri/{id}/topup', [SantriController::class, 'topup']);
+            Route::post('/topup/{id}/cancel', [SantriController::class,'cancelTopup']);
+            Route::post('/users/{id}/reset-password', [UserController::class,'resetPassword']);
 
 
             Route::prefix('transaksi')->group(function () {

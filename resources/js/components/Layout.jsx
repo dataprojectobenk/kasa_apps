@@ -12,7 +12,7 @@ import {
     FaChartLine
 } from 'react-icons/fa';
 import { clearAuth, getUser } from '../utils/auth';
-import { FaChartDiagram } from 'react-icons/fa6';
+import { FaBarcode, FaChartDiagram, FaGear, FaGears, FaUserGear } from 'react-icons/fa6';
 
 export default function Layout() {
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -31,6 +31,8 @@ export default function Layout() {
         { title: 'Laporan', path: '/laporan', icon: <FaChartBar />, role: ['m', 'k'] },
         { title: 'Laporan TopUp', path: '/topup-laporan', icon: <FaChartDiagram />, role: ['m', 'k'] },
         { title: 'Laporan Keuangan', path: '/keuangan-laporan', icon: <FaChartLine />, role: ['m', 'k'] },
+        { title: 'Manajemen Pengguna', path: '/manajemen-user', icon: <FaUserGear />, role: ['m'] },
+        { title: 'Cetak Kartu', path: '/cetak-kartu', icon: <FaBarcode />, role: ['m'] },
     ];
 
     const handleLogout = () => {
@@ -81,11 +83,14 @@ export default function Layout() {
                 </nav>
 
                 {/* User Info Bottom */}
-                <div className={`p-4 border-t border-slate-700 ${!isSidebarOpen && 'text-center'}`}>
-                    <p className={`text-sm text-slate-400 ${!isSidebarOpen && 'hidden'}`}>Login sebagai:</p>
-                    <p className="font-semibold text-emerald-400 truncate">
-                        {user?.nama || 'Admin'}
-                    </p>
+                <div className={`p-4 border-t border-slate-700 ${!isSidebarOpen && 'text-center'} flex items-center justify-between`}>
+                    <div>
+                        <p className={`text-sm text-slate-400 ${!isSidebarOpen && 'hidden'}`}>Login sebagai:</p>
+                        <p className="font-semibold text-emerald-400 truncate">
+                            {user?.nama || 'Admin'}
+                        </p>
+                    </div>
+                    <Link to={'/ganti-password'} className={`${!isSidebarOpen && 'hidden'}`}><FaGear/></Link>
                 </div>
             </aside>
 
