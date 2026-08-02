@@ -69,11 +69,11 @@ class PortalSantriController extends Controller
         $user = $request->user();
 
         $transaksi = Transaksi::where('santri_id', $user->id)
-            ->select('id', 'kode_trx', 'total as nominal', 'saldo_akhir', 'created_at') // Tambahkan saldo_akhir
+            ->select('id', 'kode_trx', 'total as nominal','is_insidental','keterangan_insidental', 'saldo_akhir', 'created_at') // Tambahkan saldo_akhir
             ->get()
             ->map(function ($item) {
                 $item->jenis = 'keluar';
-                $item->keterangan = 'Belanja Kantin';
+                $item->keterangan = !$item->is_insidental?'Belanja Kantin':$item->keterangan_insidental;
                 return $item;
             });
 

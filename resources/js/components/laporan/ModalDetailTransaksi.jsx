@@ -12,7 +12,6 @@ export default function ModalDetailTransaksi({ isOpen, onClose, transaksiId }) {
         if (isOpen && transaksiId) {
             fetchDetailTransaksi();
         } else {
-            // Reset state saat modal ditutup
             setDetailData(null);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -27,13 +26,17 @@ export default function ModalDetailTransaksi({ isOpen, onClose, transaksiId }) {
             }
         } catch (error) {
             toast.error('Gagal mengambil rincian transaksi.');
-            onClose(); // Tutup modal jika gagal
+            onClose();
         } finally {
             setLoading(false);
         }
     };
 
     if (!isOpen) return null;
+
+    // Kalkulasi pemisah antara barang fisik dan biaya insidental
+    const totalFisik = detailData?.detail?.reduce((acc, item) => acc + (item.jumlah * item.harga_jual), 0) || 0;
+    const nominalInsidental = (detailData?.total || 0) - totalFisik;
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 transition-opacity">
@@ -64,7 +67,15 @@ export default function ModalDetailTransaksi({ isOpen, onClose, transaksiId }) {
                                     <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">Informasi Nota</p>
                                     <div className="flex justify-between items-center mb-2">
                                         <span className="text-slate-600 text-sm">Nomor:</span>
-                                        <span className="font-mono font-bold text-slate-800">{detailData.kode_trx}</span>
+                                        <span className="font-mono font-bold text-slate-800 flex items-center gap-2">
+                                            {detailData.kode_trx}
+                                            {/* Badge Insidental di Modal */}
+                                            {detailData.is_insidental && (
+                                                <span className="px-2 py-0.5 bg-red-100 text-red-600 rounded text-[10px] uppercase font-bold tracking-wider">
+                                                    Darurat
+                                                </span>
+                                            )}
+                                        </span>
                                     </div>
                                     <div className="flex justify-between items-center mb-2">
                                         <span className="text-slate-600 text-sm">Tanggal:</span>
@@ -74,9 +85,9 @@ export default function ModalDetailTransaksi({ isOpen, onClose, transaksiId }) {
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-slate-600 text-sm">Status:</span>
-                                        <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${detailData.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
+                                        <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${detailData.status === 'PAID' || detailData.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
                                             }`}>
-                                            {detailData.status === 'PAID' ? 'Sukses' : 'Batal'}
+                                            {detailData.status === 'PAID' || detailData.status === 'completed' ? 'Sukses' : 'Batal'}
                                         </span>
                                     </div>
                                 </div>
@@ -105,21 +116,21 @@ export default function ModalDetailTransaksi({ isOpen, onClose, transaksiId }) {
                                 <table className="w-full text-sm text-left text-slate-600">
                                     <thead className="text-xs uppercase bg-slate-100 text-slate-700 border-b border-slate-200">
                                         <tr>
-                                            <th className="px-4 py-3">Produk</th>
+                                            <th className="px-4 py-3">Produk / Keterangan</th>
                                             <th className="px-4 py-3 text-right">Harga</th>
                                             <th className="px-4 py-3 text-center">Qty</th>
                                             <th className="px-4 py-3 text-right">Subtotal</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {detailData.detail?.length > 0 ? (
+                                        {/* 1. Map Data Fisik (Jika Ada) */}
+                                        {detailData.detail?.length > 0 && (
                                             detailData.detail.map((item, index) => (
                                                 <tr key={index} className="border-b border-slate-100 hover:bg-slate-50">
                                                     <td className="px-4 py-3">
                                                         <div className="font-bold text-slate-800">{item.produk?.deskripsi || 'Produk Tidak Ditemukan'}</div>
                                                         <div className="text-xs text-slate-400 font-mono">{item.produk?.kode || '-'}</div>
                                                     </td>
-                                                    {/* Asumsi tabel detail transaksi memiliki kolom harga_jual atau mengambil hasil bagi subtotal/jumlah */}
                                                     <td className="px-4 py-3 text-right font-medium">
                                                         {formatRupiah((item.harga_jual) || 0)}
                                                     </td>
@@ -131,7 +142,31 @@ export default function ModalDetailTransaksi({ isOpen, onClose, transaksiId }) {
                                                     </td>
                                                 </tr>
                                             ))
-                                        ) : (
+                                        )}
+
+                                        {/* 2. Baris Khusus Biaya Insidental (Jika Transaksi Darurat) */}
+                                        {detailData.is_insidental ? (
+                                            <tr className="bg-red-50 border-b border-red-100">
+                                                <td className="px-4 py-3">
+                                                    <div className="font-bold text-red-700 uppercase">Biaya Darurat / Insidental</div>
+                                                    <div className="text-xs text-red-600 mt-0.5">
+                                                        Ket: {detailData.keterangan_insidental || '-'}
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3 text-right font-medium text-red-700">
+                                                    {formatRupiah(nominalInsidental)}
+                                                </td>
+                                                <td className="px-4 py-3 text-center">
+                                                    <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-bold">1</span>
+                                                </td>
+                                                <td className="px-4 py-3 text-right font-bold text-red-700">
+                                                    {formatRupiah(nominalInsidental)}
+                                                </td>
+                                            </tr>
+                                        ) : ""}
+
+                                        {/* 3. Fallback jika kosong semua (bukan insidental, tidak ada fisik) */}
+                                        {!detailData.is_insidental && (!detailData.detail || detailData.detail.length === 0) && (
                                             <tr>
                                                 <td colSpan="4" className="px-4 py-6 text-center text-slate-500 italic">
                                                     Detail item tidak ditemukan.
@@ -142,11 +177,20 @@ export default function ModalDetailTransaksi({ isOpen, onClose, transaksiId }) {
                                 </table>
 
                                 {/* Grand Total Area */}
-                                <div className="bg-slate-50 p-4 border-t border-slate-200 flex justify-end items-center gap-6">
-                                    <span className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Grand Total:</span>
-                                    <span className="text-2xl font-black text-emerald-600 tracking-tight">
-                                        {formatRupiah(detailData.total)}
-                                    </span>
+                                <div className="bg-slate-50 p-4 border-t border-slate-200 flex flex-col justify-end items-end gap-1">
+                                    <div className="flex items-center gap-6">
+                                        <span className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Grand Total:</span>
+                                        <span className="text-2xl font-black text-emerald-600 tracking-tight">
+                                            {formatRupiah(detailData.total)}
+                                        </span>
+                                    </div>
+
+                                    {/* Alert jika saldo santri minus pasca transaksi ini */}
+                                    {detailData.santri && detailData.santri.saldo < 0 && (
+                                        <div className="text-xs font-bold text-red-600 bg-red-100 px-3 py-1 rounded mt-2">
+                                            PERHATIAN: Saldo Santri Saat Ini Minus / Kasbon ({formatRupiah(detailData.santri.saldo)})
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>

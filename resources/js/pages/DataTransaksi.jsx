@@ -7,16 +7,13 @@ import ModalDetailTransaksi from '../components/laporan/ModalDetailTransaksi';
 
 export default function DataTransaksi() {
 
-    // ... di dalam komponen DataTransaksi, tambahkan state ini:
     const [isModalDetailOpen, setIsModalDetailOpen] = useState(false);
     const [selectedTransaksiId, setSelectedTransaksiId] = useState(null);
 
-    // 2. Buat fungsi handler
     const handleOpenDetail = (id) => {
         setSelectedTransaksiId(id);
         setIsModalDetailOpen(true);
     };
-
 
     const [transaksi, setTransaksi] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -81,18 +78,17 @@ export default function DataTransaksi() {
         }
     };
 
-    // Kalkulasi total nominal dari data yang sedang tampil di tabel
     const totalTampil = transaksi.reduce((acc, curr) => acc + (Number(curr.total) || 0), 0);
 
     return (
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
-
 
             <ModalDetailTransaksi
                 isOpen={isModalDetailOpen}
                 onClose={() => setIsModalDetailOpen(false)}
                 transaksiId={selectedTransaksiId}
             />
+
             {/* Header */}
             <div className="p-6 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
@@ -172,8 +168,22 @@ export default function DataTransaksi() {
                             transaksi.map((trx) => (
                                 <tr key={trx.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
                                     <td className="px-6 py-4">
-                                        <div className="font-semibold text-slate-800">{trx.kode_trx}</div>
-                                        <div className="text-xs text-slate-500">
+                                        <div className="font-semibold text-slate-800 flex items-center gap-2">
+                                            {trx.kode_trx}
+                                            {/* Badge Darurat Jika is_insidental true */}
+                                            {trx.is_insidental && (
+                                                <span className="px-2 py-0.5 bg-red-100 text-red-600 rounded text-[10px] uppercase font-bold tracking-wider">
+                                                    Darurat
+                                                </span>
+                                            )}
+                                        </div>
+                                        {/* Tampilkan Keterangan Darurat */}
+                                        {trx.is_insidental ? (
+                                            <div className="text-xs text-red-500 font-medium my-1">
+                                                Ket: {trx.keterangan_insidental}
+                                            </div>
+                                        ):""}
+                                        <div className="text-xs text-slate-500 mt-0.5">
                                             {new Date(trx.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                                         </div>
                                     </td>
@@ -183,7 +193,7 @@ export default function DataTransaksi() {
                                     </td>
                                     <td className="px-6 py-4">{trx.pengguna?.nama || '-'}</td>
                                     <td className="px-6 py-4 text-center">
-                                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${trx.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
+                                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${trx.status === 'completed' || trx.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
                                             }`}>
                                             {trx.status === 'PAID' ? 'Sukses' : 'Batal'}
                                         </span>
@@ -194,7 +204,6 @@ export default function DataTransaksi() {
                                     <td className="px-6 py-4">
                                         <div className="flex justify-center">
                                             <button
-                                                onClick={() => alert(`Fitur Detail Transaksi ${trx.kode_trx} akan kita buat selanjutnya!`)}
                                                 className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors flex items-center gap-1 text-xs font-medium"
                                                 title="Lihat Detail"
                                                 onClick={() => handleOpenDetail(trx.id)}
@@ -207,7 +216,6 @@ export default function DataTransaksi() {
                             ))
                         )}
                     </tbody>
-                    {/* Footer Tabel untuk Total */}
                     {!loading && transaksi.length > 0 && (
                         <tfoot className="bg-slate-50 font-bold">
                             <tr>

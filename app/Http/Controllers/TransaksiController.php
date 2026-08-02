@@ -50,100 +50,116 @@ class TransaksiController extends Controller
     }
     public function store(Request $request)
     {
-        // 1. Validasi Input JSON (Menyesuaikan payload dari React)
+        // 1. Validasi Input JSON
         $request->validate([
             'nis' => 'required|exists:santris,nis',
-            'items' => 'required|array|min:1',
-            'items.*.kode' => 'required|exists:produks,kode',
-            'items.*.jumlah' => 'required|integer|min:1',
+            'is_insidental' => 'nullable|boolean',
+
+            'items' => 'required_unless:is_insidental,true|array',
+            'items.*.kode' => 'required_with:items|exists:produks,kode',
+            'items.*.jumlah' => 'required_with:items|integer|min:1',
+
+            // PERBAIKAN: Tambahkan exclude_if agar field diabaikan saat is_insidental = false
+            'nominal_insidental' => 'exclude_if:is_insidental,false|required_if:is_insidental,true|numeric|min:1',
+            'keterangan_insidental' => 'exclude_if:is_insidental,false|required_if:is_insidental,true|string',
+            'pin_otorisasi' => 'exclude_if:is_insidental,false|required_if:is_insidental,true'
         ]);
 
-        // Cari data santri berdasarkan NIS
+        $isInsidental = $request->boolean('is_insidental');
+
+        if ($isInsidental) {
+            $pinRahasia = env('PIN_INSIDENTAL', '123456');
+            if ($request->pin_otorisasi !== $pinRahasia) {
+                return response()->json(['status' => false, 'pesan' => 'PIN Otorisasi salah! Transaksi ditolak.'], 403);
+            }
+        }
+
         $santri = Santri::where('nis', $request->nis)->first();
 
-        // 2. Kalkulasi Total Belanja & Cek Stok Produk
+        // 2. Kalkulasi Total Belanja (Fisik + Insidental)
         $totalBelanja = 0;
-        $detailItems = []; // Array sementara untuk menyimpan data sebelum masuk DB
+        $detailItems = [];
 
-        foreach ($request->items as $item) {
-            // Cari produk berdasarkan Kode Barcode
-            $produk = Produk::where('kode', $item['kode'])->first();
+        // Hitung barang fisik jika ada di keranjang
+        if ($request->has('items') && is_array($request->items)) {
+            foreach ($request->items as $item) {
+                $produk = Produk::where('kode', $item['kode'])->first();
 
-            // Validasi ketersediaan stok
-            if ($produk->stok < $item['jumlah']) {
-                return response()->json([
-                    'status' => false,
-                    'pesan' => "Stok produk {$produk->deskripsi} tidak mencukupi. Sisa stok: {$produk->stok}"
-                ], 400);
+                if ($produk->stok < $item['jumlah']) {
+                    return response()->json([
+                        'status' => false,
+                        'pesan' => "Stok produk {$produk->deskripsi} tidak mencukupi. Sisa stok: {$produk->stok}"
+                    ], 400);
+                }
+
+                $totalBelanja += ($produk->harga_jual * $item['jumlah']);
+
+                $detailItems[] = [
+                    'produk_id' => $produk->id,
+                    'harga_beli' => $produk->harga_beli,
+                    'harga_jual' => $produk->harga_jual,
+                    'jumlah' => $item['jumlah'],
+                ];
+            }
+        }
+
+        // Tambahkan nominal insidental jika mode darurat aktif
+        if ($isInsidental) {
+            $totalBelanja += $request->nominal_insidental;
+        }
+
+        // 3. Validasi Keuangan Normal (Hanya jika BUKAN insidental)
+        if (!$isInsidental) {
+            if ($santri->saldo < $totalBelanja) {
+                return response()->json(['status' => false, 'pesan' => 'Saldo santri tidak mencukupi!'], 400);
             }
 
-            $subtotal = $produk->harga_jual * $item['jumlah'];
-            $totalBelanja += $subtotal;
+            $pemakaianHariIni = Transaksi::where('santri_id', $santri->id)
+                ->whereDate('tanggal', Carbon::today())
+                ->where('is_insidental', false)
+                ->sum('total');
 
-            $detailItems[] = [
-                'produk_id' => $produk->id,           // Ambil ID untuk foreign key detail_transaksis
-                'harga_beli' => $produk->harga_beli,  // Harga modal untuk laporan
-                'harga_jual' => $produk->harga_jual,
-                'jumlah' => $item['jumlah'],
-            ];
+            if (($pemakaianHariIni + $totalBelanja) > $santri->limit_trx) {
+                return response()->json([
+                    'status' => false,
+                    'pesan' => 'Melebihi limit belanja harian! Sisa limit hari ini: Rp ' . number_format($santri->limit_trx - $pemakaianHariIni, 0, ',', '.')
+                ], 400);
+            }
         }
 
-        // 3. Validasi Keuangan: Saldo & Limit Harian Santri
-        if ($santri->saldo < $totalBelanja) {
-            return response()->json([
-                'status' => false,
-                'pesan' => 'Saldo santri tidak mencukupi!'
-            ], 400);
-        }
-
-        // Cek total pemakaian belanja khusus HARI INI
-        $pemakaianHariIni = Transaksi::where('santri_id', $santri->id)
-            ->whereDate('tanggal', Carbon::today())
-            ->sum('total');
-
-        if (($pemakaianHariIni + $totalBelanja) > $santri->limit_trx) {
-            return response()->json([
-                'status' => false,
-                'pesan' => 'Melebihi limit belanja harian! Sisa limit hari ini: Rp ' . number_format($santri->limit_trx - $pemakaianHariIni, 0, ',', '.')
-            ], 400);
-        }
-
-        // 4. EKSEKUSI DATABASE TRANSACTION (Aman & Atomik)
+        // 4. EKSEKUSI DATABASE TRANSACTION
         try {
             DB::beginTransaction();
 
-            // Buat Kode Transaksi (Misal: TRX-20260727-0001)
-            // C. Potong Saldo Santri & Tambahkan Riwayat Total Belanja
             $santri->decrement('saldo', $totalBelanja);
             $saldoSisa = $santri->fresh()->saldo;
 
-            // A. Simpan Header Transaksi Utama
             $transaksi = Transaksi::create([
-
                 'santri_id' => $santri->id,
-                'pengguna_id' => Auth::id() ?? 1, // ID Kasir (fallback 1 jika testing tanpa token)
+                'pengguna_id' => Auth::id() ?? 1,
                 'total' => $totalBelanja,
                 'saldo_akhir' => $saldoSisa,
                 'status' => 'PAID',
                 'tanggal' => now(),
+                'is_insidental' => $isInsidental,
+                'keterangan_insidental' => $isInsidental ? $request->keterangan_insidental : null,
             ]);
 
-            // B. Simpan Detail Belanja & Kurangi Stok Otomatis
-            foreach ($detailItems as $detail) {
-                DetailTransaksi::create([
-                    'transaksi_id' => $transaksi->id,
-                    'produk_id' => $detail['produk_id'],
-                    'harga_beli' => $detail['harga_beli'],
-                    'harga_jual' => $detail['harga_jual'],
-                    'jumlah' => $detail['jumlah'],
-                ]);
-
-                // Kurangi stok produk
-                Produk::where('id', $detail['produk_id'])->decrement('stok', $detail['jumlah']);
+            // Simpan detail hanya jika ada barang fisik
+            if (!empty($detailItems)) {
+                foreach ($detailItems as $detail) {
+                    DetailTransaksi::create([
+                        'transaksi_id' => $transaksi->id,
+                        'produk_id' => $detail['produk_id'],
+                        'harga_beli' => $detail['harga_beli'],
+                        'harga_jual' => $detail['harga_jual'],
+                        'jumlah' => $detail['jumlah'],
+                    ]);
+                    Produk::where('id', $detail['produk_id'])->decrement('stok', $detail['jumlah']);
+                }
             }
 
-
-            $santri->increment('total_trx', $totalBelanja); // Akumulasi total transaksi (sepanjang masa)
+            $santri->increment('total_trx', $totalBelanja);
 
             DB::commit();
 
@@ -152,20 +168,15 @@ class TransaksiController extends Controller
                 'pesan' => 'Transaksi sukses!',
                 'data' => [
                     'transaksi' => $transaksi,
-                    'sisa_saldo' => $santri->fresh()->saldo // Kirim sisa saldo terbaru untuk di-update di UI kasir
+                    'sisa_saldo' => $saldoSisa
                 ]
             ], 201);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json([
-                'status' => false,
-                'pesan' => 'Terjadi kesalahan saat memproses transaksi kasir.',
-                'error' => $e->getMessage()
-            ], 500);
+            return response()->json(['status' => false, 'pesan' => 'Terjadi kesalahan sistem.', 'error' => $e->getMessage()], 500);
         }
     }
-
     public function show(int $id)
     {
         $transaksi = Transaksi::with([

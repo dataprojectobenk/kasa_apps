@@ -11,12 +11,9 @@ export default function StrukKasir() {
     useEffect(() => {
         const fetchTransaksi = async () => {
             try {
-                // Menggunakan endpoint detail transaksi yang sudah kita buat sebelumnya
                 const response = await api.get(`/admin/laporan/transaksi/${id}`);
                 if (response.data.success) {
                     setTransaksi(response.data.data);
-
-                    // Trigger dialog print browser setelah data ter-render (delay sedikit agar DOM siap)
                     setTimeout(() => {
                         window.print();
                     }, 500);
@@ -30,7 +27,6 @@ export default function StrukKasir() {
         fetchTransaksi();
     }, [id]);
 
-    // Opsional: Tutup tab secara otomatis setelah dialog print selesai/ditutup
     useEffect(() => {
         const handleAfterPrint = () => window.close();
         window.addEventListener('afterprint', handleAfterPrint);
@@ -39,6 +35,10 @@ export default function StrukKasir() {
 
     if (error) return <div className="p-4 text-center">Gagal memuat data struk.</div>;
     if (!transaksi) return <div className="p-4 text-center">Menyiapkan struk...</div>;
+
+    // Menghitung subtotal barang fisik jika ada kombinasi dengan insidental
+    const totalFisik = transaksi.detail?.reduce((acc, item) => acc + (item.jumlah * item.harga_jual), 0) || 0;
+    const nominalInsidental = transaksi.total - totalFisik;
 
     return (
         <div className="bg-white text-black p-4 font-mono text-[12px] leading-tight" style={{ width: '58mm', margin: '0 auto' }}>
@@ -70,6 +70,7 @@ export default function StrukKasir() {
 
             {/* Daftar Item Pembelian */}
             <div className="border-b border-dashed border-black mb-2 pb-2">
+                {/* 1. Render Barang Fisik */}
                 {transaksi.detail?.map((item, index) => (
                     <div key={index} className="mb-1">
                         <div className="font-semibold">{item.produk?.deskripsi}</div>
@@ -79,6 +80,20 @@ export default function StrukKasir() {
                         </div>
                     </div>
                 ))}
+
+                {/* 2. Render Keterangan Insidental Jika Ada */}
+                {transaksi.is_insidental && (
+                    <div className="mb-1 mt-2">
+                        <div className="font-bold border-t border-dotted border-black pt-1 uppercase">
+                            *BIAYA DARURAT*
+                        </div>
+                        <div className="text-[10px] wrap-break-words">{transaksi.keterangan_insidental}</div>
+                        <div className="flex justify-between text-[10px]">
+                            <span>Nominal</span>
+                            <span>{formatRupiah(nominalInsidental)}</span>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Total Pembayaran */}
@@ -93,6 +108,13 @@ export default function StrukKasir() {
                         <span>{formatRupiah(transaksi.santri.saldo)}</span>
                     </div>
                 )}
+                
+                {/* Peringatan Saldo Minus */}
+                {transaksi.santri && transaksi.santri.saldo < 0 && (
+                    <div className="text-center font-bold text-[10px] mt-2 border border-black p-1">
+                        TERDAPAT TUNGGAKAN / KASBON
+                    </div>
+                )}
             </div>
 
             {/* Footer Struk */}
@@ -102,7 +124,6 @@ export default function StrukKasir() {
                 <p>dapat ditukar/dikembalikan.</p>
             </div>
 
-            {/* CSS untuk memotong margin browser bawaan saat print */}
             <style>
                 {`
                     @media print {
