@@ -18,6 +18,8 @@ import DashboardAdmin from './pages/DashboardAdmin';
 import DashboardKasir from './pages/DashboardKasir';
 import DataTransaksi from './pages/DataTransaksi';
 import StrukKasir from './pages/StrukKasir';
+import LaporanTopUp from './pages/LaporanTopUp';
+import LaporanKeuangan from './pages/LaporanKeurangan';
 
 // Komponen Pembantu untuk Redirect Default Berdasarkan Role
 const RootRedirect = () => {
@@ -58,6 +60,8 @@ export default function Main() {
           <Route element={<ProtectedRoute allowedRoles={['m', 'k']} />}>
             <Route path="/kasir" element={<PosKasir />} />
             <Route path="/laporan" element={<DataTransaksi />} />
+            <Route path='/topup-laporan' element={<LaporanTopUp />}/>
+            <Route path='/keuangan-laporan' element={<LaporanKeuangan />}/>
           </Route>
 
           {/* -------------------------------------------------------------

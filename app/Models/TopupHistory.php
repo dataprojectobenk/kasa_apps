@@ -17,7 +17,7 @@ class TopupHistory extends Model
         return $this->belongsTo(Santri::class,'santri_id','id');
     }
 
-    public function user(){
+    public function pengguna(){
         return $this->belongsTo(User::class,'pengguna_id','id');
     }
 }

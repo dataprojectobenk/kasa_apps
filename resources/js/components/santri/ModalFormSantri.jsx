@@ -3,11 +3,11 @@ import { FaTimes, FaSave } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 
-// Tambahkan prop `editData`
 export default function ModalFormSantri({ isOpen, onClose, onSuccess, editData }) {
     const initialForm = {
         nis: '',
         nama: '',
+        tingkat_kelas: '', // Tambahan state tingkat kelas
         rfid_tag: '',
         pin: '123456',
         password: 'password',
@@ -17,17 +17,17 @@ export default function ModalFormSantri({ isOpen, onClose, onSuccess, editData }
     const [formData, setFormData] = useState(initialForm);
     const [loading, setLoading] = useState(false);
 
-    // Jika editData berubah/terisi, set form dengan data lama
     useEffect(() => {
         if (isOpen) {
             if (editData) {
                 setFormData({
                     nis: editData.nis || '',
                     nama: editData.nama || '',
+                    tingkat_kelas: editData.tingkat_kelas || '', // Ambil data tingkat kelas jika mode edit
                     rfid_tag: editData.rfid_tag || '',
                     limit_trx: editData.limit_trx || 50000,
-                    pin: '', // Dikosongkan, backend hanya update jika diisi
-                    password: '', // Dikosongkan
+                    pin: '', 
+                    password: '', 
                 });
             } else {
                 setFormData(initialForm);
@@ -48,7 +48,6 @@ export default function ModalFormSantri({ isOpen, onClose, onSuccess, editData }
 
         try {
             let response;
-            // Cek apakah ini mode Edit atau Tambah
             if (editData) {
                 response = await api.put(`/admin/santri/${editData.id}`, formData);
             } else {
@@ -80,7 +79,6 @@ export default function ModalFormSantri({ isOpen, onClose, onSuccess, editData }
             <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden animate-fade-in-up">
 
                 <div className="flex justify-between items-center px-6 py-4 border-b border-slate-200 bg-slate-50">
-                    {/* Ubah Judul Dinamis */}
                     <h3 className="text-lg font-bold text-slate-800">
                         {editData ? 'Edit Data Santri' : 'Tambah Data Santri Baru'}
                     </h3>
@@ -91,7 +89,7 @@ export default function ModalFormSantri({ isOpen, onClose, onSuccess, editData }
 
                 <form onSubmit={handleSubmit}>
                     <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm">
-                        {/* Input NIS, Nama, RFID, Limit (Sama seperti sebelumnya) */}
+                        
                         <div>
                             <label className="block font-medium text-slate-700 mb-1">NIS (Nomor Induk) *</label>
                             <input type="text" name="nis" value={formData.nis} onChange={handleChange} required className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500" />
@@ -100,6 +98,12 @@ export default function ModalFormSantri({ isOpen, onClose, onSuccess, editData }
                         <div>
                             <label className="block font-medium text-slate-700 mb-1">Nama Lengkap *</label>
                             <input type="text" name="nama" value={formData.nama} onChange={handleChange} required className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500" />
+                        </div>
+
+                        {/* Input Tingkat Kelas Baru */}
+                        <div>
+                            <label className="block font-medium text-slate-700 mb-1">Tingkat Kelas</label>
+                            <input type="text" name="tingkat_kelas" value={formData.tingkat_kelas} onChange={handleChange} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500" placeholder="Contoh: 7A, 10 MIPA" />
                         </div>
 
                         <div>
@@ -112,7 +116,6 @@ export default function ModalFormSantri({ isOpen, onClose, onSuccess, editData }
                             <input type="number" name="limit_trx" value={formData.limit_trx} onChange={handleChange} required min="0" className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500" />
                         </div>
 
-                        {/* Hint untuk Edit Password & PIN */}
                         <div>
                             <label className="block font-medium text-slate-700 mb-1">PIN Transaksi Kasir {editData ? '' : '*'}</label>
                             <input type="text" name="pin" value={formData.pin} onChange={handleChange} required={!editData} maxLength="6" className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500" placeholder={editData ? '(Kosongkan jika tidak diubah)' : '6 Digit Angka'} />
@@ -125,8 +128,8 @@ export default function ModalFormSantri({ isOpen, onClose, onSuccess, editData }
                     </div>
 
                     <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-3">
-                        <button type="button" onClick={onClose} className="px-4 py-2 border border-slate-300 rounded-lg">Batal</button>
-                        <button type="submit" disabled={loading} className="px-4 py-2 text-white bg-emerald-600 rounded-lg flex items-center gap-2">
+                        <button type="button" onClick={onClose} className="px-4 py-2 border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors">Batal</button>
+                        <button type="submit" disabled={loading} className="px-4 py-2 text-white bg-emerald-600 rounded-lg flex items-center gap-2 hover:bg-emerald-700 transition-colors disabled:opacity-50">
                             <FaSave /> {loading ? 'Menyimpan...' : 'Simpan Data'}
                         </button>
                     </div>

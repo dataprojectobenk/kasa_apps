@@ -32,11 +32,16 @@ Route::prefix('v1')->group(function () {
             Route::get('dashboard/stats', [DashboardController::class, 'index']);
             Route::get('laporan/transaksi', [LaporanTransaksiController::class, 'index']);
             Route::get('laporan/transaksi/{id}', [LaporanTransaksiController::class, 'show']);
+            Route::get('laporan/bulanan', [LaporanController::class, 'laporanBulanan']);
+            Route::get('laporan/topup', [SantriController::class,'riwayatTopup']);
 
             Route::apiResource('users', UserController::class);
             Route::apiResource('santri', SantriController::class);
             Route::apiResource('produk', ProdukController::class);
             Route::post('/santri/{id}/topup', [SantriController::class, 'topup']);
+            Route::post('/santri/import-json', [SantriController::class, 'importjson']);
+            Route::post('topup/{id}/cancel', [SantriController::class,'cancelTopup']);
+
 
             Route::prefix('transaksi')->group(function () {
                 Route::get('/', [TransaksiController::class, 'index']);
@@ -56,7 +61,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/{id}/receipt', [PembelianController::class, 'receipt']);
             });
 
-            // Route::get('/laporan/transaksi', [LaporanController::class, 'transaksi']);
+            
             Route::post('/logout', [UserController::class, 'logout']);
         });
 

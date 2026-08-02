@@ -8,9 +8,11 @@ import {
     FaBox,
     FaShoppingCart,
     FaChartBar,
-    FaSignOutAlt
+    FaSignOutAlt,
+    FaChartLine
 } from 'react-icons/fa';
 import { clearAuth, getUser } from '../utils/auth';
+import { FaChartDiagram } from 'react-icons/fa6';
 
 export default function Layout() {
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -27,6 +29,8 @@ export default function Layout() {
         { title: 'Data Produk', path: '/produk', icon: <FaBox />, role: ['m'] },
         { title: 'Pembelian (Restock)', path: '/pembelian', icon: <FaShoppingCart />, role: ['m'] },
         { title: 'Laporan', path: '/laporan', icon: <FaChartBar />, role: ['m', 'k'] },
+        { title: 'Laporan TopUp', path: '/topup-laporan', icon: <FaChartDiagram />, role: ['m', 'k'] },
+        { title: 'Laporan Keuangan', path: '/keuangan-laporan', icon: <FaChartLine />, role: ['m', 'k'] },
     ];
 
     const handleLogout = () => {

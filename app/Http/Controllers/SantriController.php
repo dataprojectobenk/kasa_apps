@@ -92,6 +92,7 @@ class SantriController extends Controller
         $santri->nama = $request->nama;
         $santri->rfid_tag = $request->rfid_tag;
         $santri->limit_trx = $request->limit_trx;
+        $santri->tingkat_kelas = $request->tingkat_kelas ?? 0;
 
         // Hanya update PIN jika form PIN diisi (tidak kosong)
         if ($request->filled('pin')) {
@@ -285,5 +286,140 @@ class SantriController extends Controller
             'status' => false,
             'message' => 'Data santri tidak ditemukan.'
         ], 404);
+    }
+
+    public function importJson(Request $request)
+    {
+        $request->validate([
+            'data' => 'required|array'
+        ]);
+
+        $data = $request->input('data');
+
+        DB::beginTransaction();
+        try {
+            foreach ($data as $row) {
+                // Lewati jika NIS atau Nama kosong
+                if (empty($row['nis']) || empty($row['nama'])) {
+                    continue;
+                }
+
+                $santri = Santri::updateOrCreate(
+                    ['nis' => $row['nis']], // Cari berdasarkan NIS
+                    [
+                        'tingkat_kelas' => $row['tingkat_kelas'] ?? null,
+                        'nama' => $row['nama'],
+                        'saldo' => $row['saldo'] ?? 0,
+                        'limit_trx' => $row['limit_trx'] ?? 20000,
+                    ]
+                );
+
+                // Buatkan password default (berupa NIS) jika ini adalah santri baru
+                if ($santri->wasRecentlyCreated) {
+                    $santri->password = Hash::make("password");
+                    $santri->pin = Hash::make("123456");
+                    $santri->save();
+                }
+            }
+
+            DB::commit();
+            return response()->json([
+                'status' => true,
+                'message' => 'Data santri berhasil diimpor dan disinkronisasi.'
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'status' => false,
+                'message' => 'Terjadi kesalahan saat menyimpan data: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function cancelTopup(int $id)
+    {
+        DB::beginTransaction();
+        try {
+            // 1. Cari data topup
+            $topup = TopupHistory::findOrFail($id);
+
+            // 2. Cegah pembatalan ganda
+            if ($topup->status === 'Dibatalkan') {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Transaksi Top Up ini sudah dibatalkan sebelumnya.'
+                ], 400);
+            }
+
+            $santri = Santri::findOrFail($topup->santri_id);
+
+            // 3. Validasi Keamanan: Pastikan saldo cukup untuk ditarik kembali
+            if ($santri->saldo < $topup->nominal) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Gagal dibatalkan! Saldo santri saat ini (' . $santri->saldo . ') kurang dari nominal top up (' . $topup->nominal . '). Santri mungkin sudah menggunakan sebagian saldonya.'
+                ], 400);
+            }
+
+            // 4. Tarik kembali saldo santri
+            $santri->decrement('saldo', $topup->nominal);
+
+            // 5. Ubah status transaksi menjadi Dibatalkan
+            $topup->update([
+                'status' => 'Dibatalkan',
+                // Opsional: Anda bisa menambahkan kolom 'keterangan_batal' jika ada
+            ]);
+
+            DB::commit();
+            return response()->json([
+                'status' => true,
+                'message' => 'Top Up berhasil dibatalkan. Saldo santri telah dikurangi.'
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'status' => false,
+                'message' => 'Terjadi kesalahan sistem: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function riwayatTopup(Request $request)
+    {
+        // Panggil history beserta data santri dan siapa admin yang melayani
+        $query = TopupHistory::with(['santri:id,nis,nama,tingkat_kelas', 'pengguna:id,nama'])
+            ->latest('created_at'); // Urutkan dari yang terbaru
+
+        // 1. Filter Status
+        if ($request->filled('status') && $request->status !== 'Semua') {
+            $query->where('status', $request->status);
+        }
+
+        // 2. Filter Rentang Tanggal
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            // Tambahkan waktu 23:59:59 pada end_date agar mencakup satu hari penuh
+            $query->whereBetween('tanggal', [
+                $request->start_date . ' 00:00:00',
+                $request->end_date . ' 23:59:59'
+            ]);
+        }
+
+        // 3. Filter Pencarian (NIS / Nama Santri)
+        if ($request->filled('cari')) {
+            $cari = $request->cari;
+            $query->whereHas('santri', function ($q) use ($cari) {
+                $q->where('nama', 'like', "%{$cari}%")
+                    ->orWhere('nis', 'like', "%{$cari}%");
+            });
+        }
+
+        // Pagination 15 data per halaman
+        $topups = $query->paginate(15);
+
+        return response()->json([
+            'status' => true,
+            'data' => $topups
+        ]);
     }
 }
