@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
-import { FaPlus, FaEdit, FaTrash, FaBoxOpen, FaSearch } from 'react-icons/fa';
+import { useState, useEffect, useRef } from 'react';
+import { FaPlus, FaEdit, FaTrash, FaBoxOpen, FaSearch, FaWordpress, FaFileUpload, FaFileExcel, FaTimes, FaSpinner } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import api from '../services/api';
 import { formatRupiah } from '../utils/format';
 import ModalFormProduk from '../components/produk/ModalFormProduk';
+
+import * as XLSX from 'xlsx';
 
 export default function DataProduk() {
     const [produks, setProduks] = useState([]);
@@ -14,12 +16,18 @@ export default function DataProduk() {
         total: 0,
     });
 
+    // State untuk Import
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+    const [isImporting, setIsImporting] = useState(false);
+    const fileInputRef = useRef(null);
+
+
     // --- TAMBAHAN: State untuk pencarian ---
     const [keyword, setKeyword] = useState('');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editData, setEditData] = useState(null);
 
-    const fetchProduks = async(page = 1, searchQuery = keyword) => {
+    const fetchProduks = async (page = 1, searchQuery = keyword) => {
         setLoading(true);
         try {
             const response = await api.get(`/admin/produk?page=${page}&cari=${searchQuery}`);
@@ -81,6 +89,66 @@ export default function DataProduk() {
         }
     };
 
+
+    // Fitur download dari excel
+
+    const handleDownloadTemplate = () => {
+        const templateData = [
+            {
+                deskripsi: 'Mie goreng',
+                harga_beli: 1500,
+                harga_jual: 2000,
+                stok: 10
+            }
+        ];
+        const sheet = XLSX.utils.json_to_sheet(templateData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, sheet, "Template Data Produk");
+        XLSX.writeFile(workbook, "Template_Import_Produk.xlsx");
+    }
+
+    const handleImportExcel = (e) => {
+        e.preventDefault();
+        const file = fileInputRef.current?.files[0];
+        if (!file) {
+            toast.warning('Pilih file Excel terlebih dahulu')
+        }
+
+        setIsImporting(true);
+        const reader = new FileReader();
+        reader.onload = async (evt) => {
+            try {
+                const bstr = evt.target.result;
+                const workbook = XLSX.read(bstr, { type: 'binary' });
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+                // mapping format kolom
+                const formattedData = jsonData.map(row => ({
+                    deskripsi: row['deskripsi'],
+                    harga_beli: row['harga_beli'],
+                    harga_jual: row['harga_jual'],
+                    stok: row['stok']
+                }));
+
+                const response = await api.post('/admin/produk/import-json', { data: formattedData })
+
+                if (response.data.status) {
+                    toast.success(response.data.message || 'Berhasi mengimpor data')
+                    setIsImportModalOpen(false)
+                    fetchProduks(1)
+                }
+            } catch (error) {
+                console.error(error)
+                toast.error('Gagal memproses file Excel. Pastikan format kolom sesuai dengan template ');
+            } finally {
+                setIsImporting(false);
+            }
+        }
+        reader.readAsBinaryString(file);
+    };
+
     return (
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
 
@@ -90,6 +158,53 @@ export default function DataProduk() {
                 onSuccess={() => fetchProduks(pagination.currentPage)}
                 editData={editData}
             />
+
+            {/* MODAL IMPORT EXCEL */}
+            {isImportModalOpen && (
+                <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4">
+                    <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="font-bold text-lg text-slate-800">Import Data Santri</h3>
+                            <button onClick={() => setIsImportModalOpen(false)} className="text-slate-400 hover:text-red-500">
+                                <FaTimes />
+                            </button>
+                        </div>
+
+                        <div className="mb-4 p-3 bg-blue-50 text-blue-800 text-sm rounded-lg border border-blue-100">
+                            <strong>Langkah-langkah:</strong>
+                            <ol className="list-decimal ml-4 mt-1 font-medium text-xs space-y-1">
+                                <li>Unduh template file Excel terlebih dahulu.</li>
+                                <li>Isi data santri tanpa mengubah nama kolom (baris pertama).</li>
+                                <li>Unggah kembali file tersebut di bawah ini.</li>
+                            </ol>
+                            <button
+                                type="button"
+                                onClick={handleDownloadTemplate}
+                                className="mt-3 flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition-colors"
+                            >
+                                <FaFileExcel /> Unduh Template .xlsx
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleImportExcel}>
+                            <input
+                                type="file"
+                                ref={fileInputRef}
+                                accept=".xlsx, .xls"
+                                className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 mb-6"
+                            />
+
+                            <button
+                                type="submit"
+                                disabled={isImporting}
+                                className="w-full flex justify-center items-center gap-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold disabled:opacity-50 transition-colors"
+                            >
+                                {isImporting ? <><FaSpinner className="animate-spin" /> Memproses...</> : 'Mulai Import'}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {/* Header */}
             <div className="p-6 border-b border-slate-200 flex flex-col lg:flex-row lg:justify-between items-start lg:items-center gap-4">
@@ -117,12 +232,21 @@ export default function DataProduk() {
                             <FaSearch />
                         </button>
                     </form>
-                    <button
-                        onClick={handleAdd}
-                        className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-                    >
-                        <FaPlus /> Tambah Produk
-                    </button>
+
+                    <div className="flex gap-2 w-ful sm:w-auto">
+                        <button
+                            onClick={() => setIsImportModalOpen(true)}
+                            className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap"
+                        >
+                            <FaFileUpload /> Import Excel
+                        </button>
+                        <button
+                            onClick={handleAdd}
+                            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                        >
+                            <FaPlus /> Tambah Produk
+                        </button>
+                    </div>
                 </div>
             </div>
 

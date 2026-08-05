@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helpers\CodeGenerator;
 use App\Models\Produk;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ProdukController extends Controller
 {
@@ -90,5 +91,41 @@ class ProdukController extends Controller
             'status' => false,
             'message' => 'Produk tidak ditemukan atau belum terdaftar.'
         ], 404);
+    }
+
+    public function importJson(Request $request)
+    {
+        $request->validate([
+            'data' => 'required|array'
+        ]);
+        $data = $request->input('data');
+
+        DB::beginTransaction();
+        try {
+            foreach ($data as $row) {
+                if (empty($row['deskripsi'])) {
+                    continue;
+                }
+                $kode = CodeGenerator::produkKodeGenerator(4);
+                $produk = Produk::updateOrCreate(['deskripsi' => $row['deskripsi']], [
+                    'kode' => $kode,
+                    'harga_beli' => $row['harga_beli'] ?? 0,
+                    'harga_jual' => $row['harga_jual'] ?? 0,
+                    'stok' => $row['stok'] ?? 0
+                ]);
+            }
+
+            DB::commit();
+            return response()->json([
+                'status' => true,
+                'message' => 'Data produk berhasil diimpor dan disinkronisasi.'
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'status' => false,
+                'message' => 'Terjadi kesalahan saat menyimpan data: ' . $e->getMessage()
+            ], 500);
+        }
     }
 }
