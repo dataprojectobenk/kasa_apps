@@ -24,6 +24,7 @@ import ManajemenPengguna from './pages/ManajemenPengguna';
 import CetakKartuSantri from './pages/CetakKartuSantri';
 import PrintBarcode from './pages/PrintBarcode';
 import FormGantiPassword from './pages/FormGantiPassword';
+import LaporanNeracaBulanan from './pages/LaporanNeracaBulanan';
 
 // Komponen Pembantu untuk Redirect Default Berdasarkan Role
 const RootRedirect = () => {
@@ -66,7 +67,7 @@ export default function Main() {
             <Route path="/kasir" element={<PosKasir />} />
             <Route path="/laporan" element={<DataTransaksi />} />
             <Route path='/topup-laporan' element={<LaporanTopUp />}/>
-            <Route path='/keuangan-laporan' element={<LaporanKeuangan />}/>
+            <Route path='/keuangan-laporan' element={<LaporanNeracaBulanan />}/>
             <Route path='/cetak-kartu' element={<CetakKartuSantri />}/>
             <Route path='/ganti-password' element={<FormGantiPassword />}/>
           </Route>

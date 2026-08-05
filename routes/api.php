@@ -34,6 +34,7 @@ Route::prefix('v1')->group(function () {
             Route::get('laporan/transaksi/{id}', [LaporanTransaksiController::class, 'show']);
             Route::get('laporan/bulanan', [LaporanController::class, 'laporanBulanan']);
             Route::get('laporan/topup', [SantriController::class,'riwayatTopup']);
+            Route::get('laporan/neraca-bulanan', [LaporanController::class,'neracaBulanan']);
             Route::post('/santri/import-json', [SantriController::class, 'importjson']);
             Route::post('/produk/import-json', [ProdukController::class, 'importjson']);
             Route::get('/santri/print-filter', [SantriController::class,'getForPrint']);
