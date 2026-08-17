@@ -38,6 +38,22 @@ export default function PosKasir() {
         inputProdukRef.current?.focus();
     }, []);
 
+    // // --- AUTO-DETECT SCANNER SANTRI (DEBOUNCE 300ms) ---
+    // useEffect(() => {
+    //     // Jika input kosong, abaikan
+    //     if (inputSantri.trim() === '') return;
+
+    //     // Set timer 300ms. Scanner menembak karakter dalam waktu < 20ms.
+    //     // Jika selama 300ms tidak ada ketikan baru, eksekusi pencarian.
+    //     const delayDebounceFn = setTimeout(() => {
+    //         handleScanSantri(inputSantri);
+    //     }, 300);
+
+    //     // Bersihkan timer jika ada karakter baru yang masuk sebelum 300ms
+    //     return () => clearTimeout(delayDebounceFn);
+    //     // eslint-disable-next-line react-hooks/exhaustive-deps
+    // }, [inputSantri]);
+
     // --- LOGIKA SCAN SANTRI ---
     const handleScanSantri = async (e) => {
         if (e.key === 'Enter' && inputSantri.trim() !== '') {
