@@ -58,7 +58,7 @@ export default function Main() {
         <Route element={<Layout />}>
 
           {/* Default Route Redirect */}
-          <Route path="/" element={<RootRedirect />} />
+          <Route path="/" element={<RootRedirect />} />php
 
           {/* -------------------------------------------------------------
               Akses Bersama: Manager ('m') & Kasir ('k')

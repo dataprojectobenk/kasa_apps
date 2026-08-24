@@ -15,6 +15,8 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // PUBLIC API KEY
+    'public_api_key'=>env('PUBLIC_API_KEY'),
     /*
     |--------------------------------------------------------------------------
     | Application Environment

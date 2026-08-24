@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BWA\PosApiController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LaporanTransaksiController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\SantriController;
 use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\UserController;
+use App\Http\Middleware\CheckApiKey;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -33,19 +35,19 @@ Route::prefix('v1')->group(function () {
             Route::get('laporan/transaksi', [LaporanTransaksiController::class, 'index']);
             Route::get('laporan/transaksi/{id}', [LaporanTransaksiController::class, 'show']);
             Route::get('laporan/bulanan', [LaporanController::class, 'laporanBulanan']);
-            Route::get('laporan/topup', [SantriController::class,'riwayatTopup']);
-            Route::get('laporan/neraca-bulanan', [LaporanController::class,'neracaBulanan']);
+            Route::get('laporan/topup', [SantriController::class, 'riwayatTopup']);
+            Route::get('laporan/neraca-bulanan', [LaporanController::class, 'neracaBulanan']);
             Route::post('/santri/import-json', [SantriController::class, 'importjson']);
             Route::post('/produk/import-json', [ProdukController::class, 'importjson']);
-            Route::get('/santri/print-filter', [SantriController::class,'getForPrint']);
-            Route::post('/users/change-password', [UserController::class,'changePassword']);
+            Route::get('/santri/print-filter', [SantriController::class, 'getForPrint']);
+            Route::post('/users/change-password', [UserController::class, 'changePassword']);
 
             Route::apiResource('/users', UserController::class);
             Route::apiResource('/santri', SantriController::class);
             Route::apiResource('/produk', ProdukController::class);
             Route::post('/santri/{id}/topup', [SantriController::class, 'topup']);
-            Route::post('/topup/{id}/cancel', [SantriController::class,'cancelTopup']);
-            Route::post('/users/{id}/reset-password', [UserController::class,'resetPassword']);
+            Route::post('/topup/{id}/cancel', [SantriController::class, 'cancelTopup']);
+            Route::post('/users/{id}/reset-password', [UserController::class, 'resetPassword']);
 
 
             Route::prefix('transaksi')->group(function () {
@@ -66,7 +68,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/{id}/receipt', [PembelianController::class, 'receipt']);
             });
 
-            
+
             Route::post('/logout', [UserController::class, 'logout']);
         });
 
@@ -93,4 +95,13 @@ Route::middleware('auth:sanctum')->get('/test-token', function (Request $request
         'token_abilities' => $request->user()->currentAccessToken()->abilities,
         'has_user_ability' => $request->user()->tokenCan('user'),
     ]);
+});
+
+
+// route public untuk bwa
+Route::middleware(CheckApiKey::class)->group(function () {
+    Route::get('/bwa/santri/transaksi', [PosApiController::class, 'index']);
+    Route::get('/bwa/santri/transaksi/{nis}', [PosApiController::class, 'show']);
+    Route::get('/bwa/santri/transaksi/{nis}/{tgl}', [PosApiController::class, 'showByDate']);
+    Route::get('/bwa/transaksi/{tgl}', [PosApiController::class, 'transaksiByDate']);
 });
