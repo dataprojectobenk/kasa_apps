@@ -70,6 +70,9 @@ Route::prefix('v1')->group(function () {
 
 
             Route::post('/logout', [UserController::class, 'logout']);
+
+            /* Bwa api  */
+            Route::post('/bwa/transaksi', [PosApiController::class, 'postTransaksi']);
         });
 
         // ===========================
