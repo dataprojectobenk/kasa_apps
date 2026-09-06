@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: '/api/v1', // sesuaikan dengan URL backend Laravel kamu
+    baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1', // sesuaikan dengan URL backend Laravel kamu
     headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',

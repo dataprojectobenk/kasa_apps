@@ -2,8 +2,11 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get("/", function () {
-    return redirect("/login");
+// 1. Root route
+Route::get('/', function () {
+    return view('app');
 });
 
-Route::view('/{any?}','app')->where('any','.*');
+Route::get('/{any?}', function () {
+    return view('app');
+})->where('any', '^(?!.*api).*$');
