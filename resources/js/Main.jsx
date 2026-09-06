@@ -55,50 +55,51 @@ export default function Main() {
 
         {/* === PROTECTED ROUTES & LAYOUT WRAPPER === */}
         {/* Semua halaman di dalam blok ini akan dibungkus oleh Layout (Sidebar + Topbar) */}
-        <Route element={<Layout />}>
+        <Route element={<ProtectedRoute allowedRoles={['m', 'k']} />}>
+          <Route element={<Layout />}>
 
-          {/* Default Route Redirect */}
-          <Route path="/" element={<RootRedirect />} />php
+            {/* Default Route Redirect */}
+            <Route path="/" element={<RootRedirect />} />
 
-          {/* -------------------------------------------------------------
+            {/* -------------------------------------------------------------
               Akses Bersama: Manager ('m') & Kasir ('k')
           ------------------------------------------------------------- */}
-          <Route element={<ProtectedRoute allowedRoles={['m', 'k']} />}>
-            <Route path="/kasir" element={<PosKasir />} />
-            <Route path="/laporan" element={<DataTransaksi />} />
-            <Route path='/topup-laporan' element={<LaporanTopUp />}/>
-            <Route path='/keuangan-laporan' element={<LaporanNeracaBulanan />}/>
-            <Route path='/cetak-kartu' element={<CetakKartuSantri />}/>
-            <Route path='/ganti-password' element={<FormGantiPassword />}/>
-          </Route>
+            <Route element={<ProtectedRoute allowedRoles={['m', 'k']} />}>
+              <Route path="/kasir" element={<PosKasir />} />
+              <Route path="/laporan" element={<DataTransaksi />} />
+              <Route path='/topup-laporan' element={<LaporanTopUp />} />
+              <Route path='/keuangan-laporan' element={<LaporanNeracaBulanan />} />
+              <Route path='/cetak-kartu' element={<CetakKartuSantri />} />
+              <Route path='/ganti-password' element={<FormGantiPassword />} />
+            </Route>
 
-          {/* -------------------------------------------------------------
+            {/* -------------------------------------------------------------
               Akses EKSKLUSIF: Hanya Manager ('m')
           ------------------------------------------------------------- */}
-          <Route element={<ProtectedRoute allowedRoles={['m']} />}>
-            <Route
-              path="/dashboard"
-              element={
-                <DashboardAdmin />
-              }
-            />
-            <Route path="/santri" element={<DataSantri />} />
-            <Route path="/produk" element={<DataProduk />} />
-            <Route path="/pembelian" element={<PembelianList />} />
-            <Route path='/manajemen-user' element={<ManajemenPengguna />}/>
-            {/* Tambahkan rute khusus admin/manager lainnya di sini nanti */}
-          </Route>
-          <Route element={<ProtectedRoute allowedRoles={['k']} />}>
-            <Route
-              path="/dashboard-kasir"
-              element={
-                <DashboardKasir />
-              }
-            />
-          </Route>
+            <Route element={<ProtectedRoute allowedRoles={['m']} />}>
+              <Route
+                path="/dashboard"
+                element={
+                  <DashboardAdmin />
+                }
+              />
+              <Route path="/santri" element={<DataSantri />} />
+              <Route path="/produk" element={<DataProduk />} />
+              <Route path="/pembelian" element={<PembelianList />} />
+              <Route path='/manajemen-user' element={<ManajemenPengguna />} />
+              {/* Tambahkan rute khusus admin/manager lainnya di sini nanti */}
+            </Route>
+            <Route element={<ProtectedRoute allowedRoles={['k']} />}>
+              <Route
+                path="/dashboard-kasir"
+                element={
+                  <DashboardKasir />
+                }
+              />
+            </Route>
 
+          </Route>
         </Route>
-
         {/* === 404 NOT FOUND === */}
         <Route
           path="*"

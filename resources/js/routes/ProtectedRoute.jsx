@@ -5,7 +5,7 @@ import { toast } from 'react-toastify';
 export default function ProtectedRoute({ allowedRoles }) {
     const token = getToken();
     const user = getUser();
-
+  
     // 1. Cek Autentikasi: Pastikan user punya token dan data user tersimpan
     if (!token || !user) {
         return <Navigate to="/login" replace />;
