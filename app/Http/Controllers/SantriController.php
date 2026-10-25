@@ -17,12 +17,50 @@ class SantriController extends Controller
      */
     public function index(Request $request)
     {
-        $user = new Santri();
-        // cek if search
-        if ($request->has("cari")) {
-            $user = $user->where('nama', 'like', '%' . $request->cari . '%');
+        $query = Santri::query();
+
+        // 1. Filter Pencarian Multi-Kolom (Nama, NIS, RFID, Kelas)
+        if ($request->filled('cari')) {
+            $keyword = trim($request->cari);
+            $query->where(function ($q) use ($keyword) {
+                $q->where('nama', 'like', "%{$keyword}%")
+                    ->orWhere('nis', 'like', "%{$keyword}%")
+                    ->orWhere('rfid_tag', 'like', "%{$keyword}%")
+                    ->orWhere('tingkat_kelas', 'like', "%{$keyword}%");
+            });
         }
-        return response()->json(['status' => true, 'data' => $user->paginate(10)]);
+
+        // 2. Sorting Konsisten (Nama Ascending)
+        $query->orderBy('nama', 'asc');
+
+        // 3. Ringkasan Rekonsiliasi Bank (Saldo Mengendap)
+        $totalSaldoMengendap = (float) Santri::sum('saldo');
+        $totalSantriAktif = Santri::count();
+        $totalSaldoFiltered = (float) (clone $query)->sum('saldo');
+
+        // 4. Pagination Dinamis (10, 25, 50, 100, atau 'all')
+        $perPageParam = $request->query('per_page', 10);
+        if ($perPageParam === 'all' || (int)$perPageParam === -1) {
+            $totalCount = (clone $query)->count();
+            $perPage = $totalCount > 0 ? $totalCount : 10;
+        } else {
+            $perPage = (int)$perPageParam;
+            if ($perPage <= 0 || $perPage > 1000) {
+                $perPage = 10;
+            }
+        }
+
+        $santris = $query->paginate($perPage);
+
+        return response()->json([
+            'status' => true,
+            'data' => $santris,
+            'ringkasan' => [
+                'total_saldo_mengendap' => $totalSaldoMengendap,
+                'total_santri_aktif' => $totalSantriAktif,
+                'total_saldo_filtered' => $totalSaldoFiltered,
+            ]
+        ]);
     }
 
     /**
