@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
     FaPlus, FaEdit, FaTrash, FaWallet, FaSearch, 
     FaFileUpload, FaFileExcel, FaSpinner, FaTimes, 
-    FaUniversity, FaUsers 
+    FaUniversity, FaUsers, FaMoneyBillWave 
 } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import api from '../services/api';
@@ -12,6 +13,7 @@ import ModalTopUpSantri from '../components/santri/ModalTopUpSantri';
 import * as XLSX from 'xlsx';
 
 export default function DataSantri() {
+    const navigate = useNavigate();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editData, setEditData] = useState(null);
     const [isTopUpModalOpen, setIsTopUpModalOpen] = useState(false);
@@ -496,6 +498,9 @@ export default function DataSantri() {
                                             <div className="flex justify-center gap-2">
                                                 <button className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Top Up Saldo" onClick={() => handleOpenTopUp(santri)}>
                                                     <FaWallet />
+                                                </button>
+                                                <button className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Tarik Saldo (Uang Saku)" onClick={() => navigate(`/tarik-saldo?nis=${santri.nis}`)}>
+                                                    <FaMoneyBillWave />
                                                 </button>
                                                 <button className="p-2 text-amber-500 hover:bg-amber-50 rounded-lg transition-colors" title="Edit Data" onClick={() => handleEdit(santri)}>
                                                     <FaEdit />

@@ -22,9 +22,15 @@ class LaporanController extends Controller
         $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth();
         $endDate = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth();
 
-        // 1. Total Penjualan Kantin (Uang keluar dari saldo santri)
+        // 1. Total Penjualan Kantin (Hanya transaksi BELANJA, penarikan uang saku tidak dihitung omset)
         $totalPenjualan = Transaksi::whereBetween('created_at', [$startDate, $endDate])
             ->where('status', 'PAID')
+            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
+            ->sum('total');
+
+        $totalTarikTunai = Transaksi::whereBetween('created_at', [$startDate, $endDate])
+            ->where('status', 'PAID')
+            ->where('jenis_transaksi', 'TARIK_TUNAI')
             ->sum('total');
 
         // 2. Total Top Up / Uang Masuk (Hanya yang statusnya Berhasil)
@@ -40,6 +46,7 @@ class LaporanController extends Controller
             'data' => [
                 'total_penjualan' => (int) $totalPenjualan,
                 'total_topup_masuk' => (int) $totalTopup,
+                'total_tarik_tunai' => (int) $totalTarikTunai,
                 'total_saldo_mengendap' => (int) $totalSaldoSiswa,
                 'periode' => [
                     'bulan' => $bulan,
@@ -57,14 +64,21 @@ class LaporanController extends Controller
         $startDate = Carbon::createFromDate($year, $month, 1)->startOfMonth();
         $endDate = Carbon::createFromDate($year, $month, 1)->endOfMonth();
 
-        // 1. Total Uang Masuk dari Seluruh Transaksi (PAID)
+        // 1. Total Penjualan Belanja Kantin (PAID & BUKAN Penarikan Tunai)
         $totalSemuaTransaksi = (float) Transaksi::where('status', 'PAID')
+            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
+            ->whereBetween('tanggal', [$startDate, $endDate])
+            ->sum('total');
+
+        $totalTarikTunai = (float) Transaksi::where('status', 'PAID')
+            ->where('jenis_transaksi', 'TARIK_TUNAI')
             ->whereBetween('tanggal', [$startDate, $endDate])
             ->sum('total');
 
         // 2. Kalkulasi khusus Produk dari tabel detail_transaksis
         $produkMetrics = DetailTransaksi::whereHas('transaksi', function ($query) use ($startDate, $endDate) {
             $query->where('status', 'PAID')
+                  ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
                   ->whereBetween('tanggal', [$startDate, $endDate]);
         })
         ->selectRaw('
@@ -76,7 +90,7 @@ class LaporanController extends Controller
         $omsetProduk = (float) ($produkMetrics->omset_produk ?? 0);
         $hppProduk = (float) ($produkMetrics->hpp_produk ?? 0);
 
-        // 3. Pendapatan Insidental = Total Transaksi - Omset Produk
+        // 3. Pendapatan Insidental = Total Transaksi Belanja - Omset Produk
         $insidentalTotal = max(0, $totalSemuaTransaksi - $omsetProduk);
         $labaKotorProduk = $omsetProduk - $hppProduk;
 
@@ -90,8 +104,9 @@ class LaporanController extends Controller
             ->whereBetween('tanggal', [$startDate, $endDate])
             ->sum('nominal');
 
-        // 6. Trend Penjualan Harian (Tanpa Cartesian Product inflation)
+        // 6. Trend Penjualan Harian (Tanpa Cartesian Product inflation & tanpa Tarik Tunai)
         $dailyOmset = Transaksi::where('status', 'PAID')
+            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
             ->whereBetween('tanggal', [$startDate, $endDate])
             ->selectRaw('DATE(tanggal) as tgl, SUM(total) as total_omset')
             ->groupBy('tgl')
@@ -127,6 +142,7 @@ class LaporanController extends Controller
                 'laba_kotor_produk'     => $labaKotorProduk,
                 'pendapatan_insidental' => $insidentalTotal,
                 'total_pendapatan'      => $totalSemuaTransaksi,
+                'total_tarik_tunai'     => $totalTarikTunai,
                 'pengeluaran_kulakan'   => $pembelianTotal,
                 'kas_masuk_topup'       => $topupTotal,
                 'est_margin_persen'     => $omsetProduk > 0 ? round(($labaKotorProduk / $omsetProduk) * 100, 2) : 0,

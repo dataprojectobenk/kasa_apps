@@ -25,11 +25,16 @@ class LaporanTransaksiController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('kode_trx', 'like', "%{$search}%")
+                    ->orWhere('keterangan_insidental', 'like', "%{$search}%")
                     ->orWhereHas('santri', function ($qSantri) use ($search) {
                         $qSantri->where('nama', 'like', "%{$search}%")
                             ->orWhere('nis', 'like', "%{$search}%");
                     });
             });
+        }
+
+        if ($request->filled('jenis_transaksi')) {
+            $query->where('jenis_transaksi', $request->jenis_transaksi);
         }
 
         if ($request->filled('tanggal_awal') && $request->filled('tanggal_akhir')) {

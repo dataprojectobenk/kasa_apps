@@ -26,6 +26,8 @@ import PrintBarcode from './pages/PrintBarcode';
 import FormGantiPassword from './pages/FormGantiPassword';
 import LaporanNeracaBulanan from './pages/LaporanNeracaBulanan';
 import BackupExport from './pages/BackupExport';
+import TarikSaldo from './pages/TarikSaldo';
+import StrukTarikSaldo from './pages/StrukTarikSaldo';
 
 // Komponen Pembantu untuk Redirect Default Berdasarkan Role
 const RootRedirect = () => {
@@ -51,6 +53,7 @@ export default function Main() {
         <Route path="/login" element={<Login />} />
         <Route element={<ProtectedRoute allowedRoles={['m', 'k']} />}>
           <Route path="/print-struk/:id" element={<StrukKasir />} />
+          <Route path="/print-struk-tarik-saldo/:id" element={<StrukTarikSaldo />} />
           <Route path="/print-barcode" element={<PrintBarcode />} />
         </Route>
 
@@ -67,6 +70,7 @@ export default function Main() {
           ------------------------------------------------------------- */}
             <Route element={<ProtectedRoute allowedRoles={['m', 'k']} />}>
               <Route path="/kasir" element={<PosKasir />} />
+              <Route path="/tarik-saldo" element={<TarikSaldo />} />
               <Route path="/laporan" element={<DataTransaksi />} />
               <Route path='/topup-laporan' element={<LaporanTopUp />} />
               <Route path='/keuangan-laporan' element={<LaporanNeracaBulanan />} />

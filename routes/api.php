@@ -9,6 +9,7 @@ use App\Http\Controllers\PembelianController;
 use App\Http\Controllers\PortalSantriController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\SantriController;
+use App\Http\Controllers\TarikSaldoController;
 use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\CheckApiKey;
@@ -47,6 +48,11 @@ Route::prefix('v1')->group(function () {
             Route::get('/backup/summary', [BackupExportController::class, 'summary']);
             Route::get('/backup/export', [BackupExportController::class, 'exportData']);
             Route::get('/backup/database-sql', [BackupExportController::class, 'exportSql']);
+
+            // Fitur Khusus Tarik Saldo (Uang Saku) & Laporan
+            Route::post('/tarik-saldo', [TarikSaldoController::class, 'store']);
+            Route::get('/laporan/tarik-saldo', [TarikSaldoController::class, 'index']);
+            Route::get('/tarik-saldo/{id}', [TarikSaldoController::class, 'show']);
 
             Route::apiResource('/users', UserController::class);
             Route::apiResource('/santri', SantriController::class);

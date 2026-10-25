@@ -10,7 +10,8 @@ import {
     FaChartBar,
     FaSignOutAlt,
     FaChartLine,
-    FaDatabase
+    FaDatabase,
+    FaMoneyBillWave
 } from 'react-icons/fa';
 import { clearAuth, getUser } from '../utils/auth';
 import { FaBarcode, FaChartDiagram, FaGear, FaGears, FaUserGear } from 'react-icons/fa6';
@@ -29,6 +30,7 @@ export default function Layout() {
                 { title: 'Dashboard', path: '/dashboard', icon: <FaHome />, role: ['m'] },
                 { title: 'Dashboard', path: '/dashboard-kasir', icon: <FaHome />, role: ['k'] },
                 { title: 'POS Kasir', path: '/kasir', icon: <FaCashRegister />, role: ['m', 'k'] },
+                { title: 'Tarik Saldo', path: '/tarik-saldo', icon: <FaMoneyBillWave />, role: ['m', 'k'] },
             ]
         },
         {
