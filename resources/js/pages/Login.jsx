@@ -1,14 +1,23 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { FaUser, FaLock, FaStore } from 'react-icons/fa';
 import api from '../services/api';
-import { setAuth,getUser } from '../utils/auth';
+import { setAuth, getUser } from '../utils/auth';
 
 export default function Login() {
     const [formData, setFormData] = useState({ username: '', password: '' });
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
+
+    // Cek apakah user diarahkan ke login karena sesi berakhir / token invalid
+    useEffect(() => {
+        const authMsg = sessionStorage.getItem('auth_message');
+        if (authMsg) {
+            toast.warning(authMsg, { autoClose: 4000 });
+            sessionStorage.removeItem('auth_message');
+        }
+    }, []);
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });

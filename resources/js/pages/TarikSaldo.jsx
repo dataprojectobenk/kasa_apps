@@ -286,7 +286,7 @@ export default function TarikSaldo() {
                                 </div>
                                 <div className="flex justify-between items-center text-xs">
                                     <span className="text-slate-500">Keperluan:</span>
-                                    <span className="font-medium text-slate-700 italic max-w-[200px] truncate">{successModal.transaksi?.keterangan_insidental}</span>
+                                    <span className="font-medium text-slate-700 italic max-w-50 truncate">{successModal.transaksi?.keterangan_insidental}</span>
                                 </div>
                                 <div className="flex justify-between items-center text-sm border-t border-slate-200 pt-2">
                                     <span className="text-slate-500 font-semibold">Sisa Saldo:</span>
@@ -639,8 +639,8 @@ export default function TarikSaldo() {
                                                 <td className="px-5 py-3.5 text-right font-black text-rose-600">
                                                     -{formatRupiah(trx.total)}
                                                 </td>
-                                                <td className="px-5 py-3.5 text-xs text-slate-700 max-w-[250px]">
-                                                    <span className="bg-slate-100 px-2 py-1 rounded inline-block break-words">
+                                                <td className="px-5 py-3.5 text-xs text-slate-700 max-w-62.5">
+                                                    <span className="bg-slate-100 px-2 py-1 rounded inline-block wrap-break-word">
                                                         {trx.keterangan_insidental || '-'}
                                                     </span>
                                                 </td>

@@ -37,6 +37,14 @@ class UserController extends Controller
         return response()->json(['status' => true, 'message' => 'Logout berhasil'], 200);
     }
 
+    public function me(Request $request)
+    {
+        return response()->json([
+            'status' => true,
+            'data' => $request->user(),
+        ]);
+    }
+
     public function index()
     {
         $users = User::latest()->get();
