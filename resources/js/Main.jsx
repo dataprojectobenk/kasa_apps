@@ -25,6 +25,7 @@ import CetakKartuSantri from './pages/CetakKartuSantri';
 import PrintBarcode from './pages/PrintBarcode';
 import FormGantiPassword from './pages/FormGantiPassword';
 import LaporanNeracaBulanan from './pages/LaporanNeracaBulanan';
+import BackupExport from './pages/BackupExport';
 
 // Komponen Pembantu untuk Redirect Default Berdasarkan Role
 const RootRedirect = () => {
@@ -87,6 +88,7 @@ export default function Main() {
               <Route path="/produk" element={<DataProduk />} />
               <Route path="/pembelian" element={<PembelianList />} />
               <Route path='/manajemen-user' element={<ManajemenPengguna />} />
+              <Route path='/backup-export' element={<BackupExport />} />
               {/* Tambahkan rute khusus admin/manager lainnya di sini nanti */}
             </Route>
             <Route element={<ProtectedRoute allowedRoles={['k']} />}>

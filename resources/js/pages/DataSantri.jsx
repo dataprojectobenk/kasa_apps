@@ -328,7 +328,7 @@ export default function DataSantri() {
 
             {/* WIDGET REKONSILIASI BANK (TOTAL SALDO MENGENDAP) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-gradient-to-br from-emerald-600 to-teal-700 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between">
+                <div className="bg-linear-to-br from-emerald-600 to-teal-700 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between">
                     <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-emerald-100">Total Saldo Mengendap</p>
                         <h3 className="text-2xl font-black mt-1">{formatRupiah(ringkasan.total_saldo_mengendap)}</h3>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BackupExportController;
 use App\Http\Controllers\BWA\PosApiController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LaporanController;
@@ -41,6 +42,11 @@ Route::prefix('v1')->group(function () {
             Route::post('/produk/import-json', [ProdukController::class, 'importjson']);
             Route::get('/santri/print-filter', [SantriController::class, 'getForPrint']);
             Route::post('/users/change-password', [UserController::class, 'changePassword']);
+
+            // Pusat Backup & Export Data
+            Route::get('/backup/summary', [BackupExportController::class, 'summary']);
+            Route::get('/backup/export', [BackupExportController::class, 'exportData']);
+            Route::get('/backup/database-sql', [BackupExportController::class, 'exportSql']);
 
             Route::apiResource('/users', UserController::class);
             Route::apiResource('/santri', SantriController::class);

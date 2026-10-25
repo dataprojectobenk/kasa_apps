@@ -9,7 +9,8 @@ import {
     FaShoppingCart,
     FaChartBar,
     FaSignOutAlt,
-    FaChartLine
+    FaChartLine,
+    FaDatabase
 } from 'react-icons/fa';
 import { clearAuth, getUser } from '../utils/auth';
 import { FaBarcode, FaChartDiagram, FaGear, FaGears, FaUserGear } from 'react-icons/fa6';
@@ -20,19 +21,40 @@ export default function Layout() {
     const navigate = useNavigate();
     const user = getUser(); // Mengambil data user yang sedang login
 
-    // Definisi Menu Navigasi
-    const menus = [
-        { title: 'Dashboard', path: '/dashboard', icon: <FaHome />, role: ['m'] },
-        { title: 'Dashboard', path: '/dashboard-kasir', icon: <FaHome />, role: ['k'] },
-        { title: 'POS Kasir', path: '/kasir', icon: <FaCashRegister />, role: ['m', 'k'] },
-        { title: 'Data Santri', path: '/santri', icon: <FaUsers />, role: ['m'] },
-        { title: 'Data Produk', path: '/produk', icon: <FaBox />, role: ['m'] },
-        { title: 'Pembelian (Restock)', path: '/pembelian', icon: <FaShoppingCart />, role: ['m'] },
-        { title: 'Laporan', path: '/laporan', icon: <FaChartBar />, role: ['m', 'k'] },
-        { title: 'Laporan TopUp', path: '/topup-laporan', icon: <FaChartDiagram />, role: ['m', 'k'] },
-        { title: 'Laporan Keuangan', path: '/keuangan-laporan', icon: <FaChartLine />, role: ['m', 'k'] },
-        { title: 'Manajemen Pengguna', path: '/manajemen-user', icon: <FaUserGear />, role: ['m'] },
-        { title: 'Cetak Kartu', path: '/cetak-kartu', icon: <FaBarcode />, role: ['m'] },
+    // Definisi Menu Navigasi Berdasarkan Kategori Peruntukan
+    const menuGroups = [
+        {
+            groupTitle: 'Operasional',
+            items: [
+                { title: 'Dashboard', path: '/dashboard', icon: <FaHome />, role: ['m'] },
+                { title: 'Dashboard', path: '/dashboard-kasir', icon: <FaHome />, role: ['k'] },
+                { title: 'POS Kasir', path: '/kasir', icon: <FaCashRegister />, role: ['m', 'k'] },
+            ]
+        },
+        {
+            groupTitle: 'Master Data',
+            items: [
+                { title: 'Data Santri', path: '/santri', icon: <FaUsers />, role: ['m'] },
+                { title: 'Data Produk', path: '/produk', icon: <FaBox />, role: ['m'] },
+                { title: 'Pembelian (Restock)', path: '/pembelian', icon: <FaShoppingCart />, role: ['m'] },
+                { title: 'Cetak Kartu', path: '/cetak-kartu', icon: <FaBarcode />, role: ['m'] },
+            ]
+        },
+        {
+            groupTitle: 'Laporan',
+            items: [
+                { title: 'Laporan Transaksi', path: '/laporan', icon: <FaChartBar />, role: ['m', 'k'] },
+                { title: 'Laporan TopUp', path: '/topup-laporan', icon: <FaChartDiagram />, role: ['m', 'k'] },
+                { title: 'Laporan Keuangan', path: '/keuangan-laporan', icon: <FaChartLine />, role: ['m', 'k'] },
+            ]
+        },
+        {
+            groupTitle: 'Pengaturan & Sistem',
+            items: [
+                { title: 'Manajemen Pengguna', path: '/manajemen-user', icon: <FaUserGear />, role: ['m'] },
+                { title: 'Backup & Export', path: '/backup-export', icon: <FaDatabase />, role: ['m'] },
+            ]
+        }
     ];
 
     const handleLogout = () => {
@@ -56,30 +78,48 @@ export default function Layout() {
                     </h1>
                 </div>
 
-                {/* Menu Links */}
-                <nav className="flex-1 overflow-y-auto py-4">
-                    <ul className="space-y-2 px-3">
-                        {menus.map((menu, index) => {
-                            const isActive = location.pathname.includes(menu.path);
-                            return (
-                                menu.role.includes(user.role) &&
-                                <li key={index}>
-                                    <Link
-                                        to={menu.path}
-                                        className={`flex items-center px-3 py-3 rounded-lg transition-colors duration-200 ${isActive
-                                            ? 'bg-emerald-600 text-white'
-                                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                                            }`}
-                                    >
-                                        <span className="text-xl shrink-0">{menu.icon}</span>
-                                        <span className={`ml-3 whitespace-nowrap transition-all duration-300 ${!isSidebarOpen && 'hidden'}`}>
-                                            {menu.title}
-                                        </span>
-                                    </Link>
-                                </li>
-                            );
-                        })}
-                    </ul>
+                {/* Menu Links Berdasarkan Kategori */}
+                <nav className="flex-1 overflow-y-auto py-3 space-y-3">
+                    {menuGroups.map((group, groupIdx) => {
+                        const visibleItems = group.items.filter(item => item.role.includes(user?.role));
+                        if (visibleItems.length === 0) return null;
+
+                        return (
+                            <div key={groupIdx} className={groupIdx > 0 ? 'pt-2.5 border-t border-slate-800' : ''}>
+                                {/* Divider & Judul Kategori */}
+                                {isSidebarOpen ? (
+                                    <div className="px-4 pb-1.5 text-[10px] font-bold tracking-wider uppercase text-slate-400">
+                                        {group.groupTitle}
+                                    </div>
+                                ) : (
+                                    <div className="h-2" />
+                                )}
+
+                                <ul className="space-y-1 px-3">
+                                    {visibleItems.map((menu, itemIdx) => {
+                                        const isActive = location.pathname === menu.path;
+                                        return (
+                                            <li key={itemIdx}>
+                                                <Link
+                                                    to={menu.path}
+                                                    title={!isSidebarOpen ? menu.title : undefined}
+                                                    className={`flex items-center px-3 py-2.5 rounded-lg transition-colors duration-200 text-sm font-medium ${isActive
+                                                        ? 'bg-emerald-600 text-white shadow-sm'
+                                                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                                        }`}
+                                                >
+                                                    <span className="text-xl shrink-0">{menu.icon}</span>
+                                                    <span className={`ml-3 whitespace-nowrap transition-all duration-300 ${!isSidebarOpen && 'hidden'}`}>
+                                                        {menu.title}
+                                                    </span>
+                                                </Link>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </div>
+                        );
+                    })}
                 </nav>
 
                 {/* User Info Bottom */}

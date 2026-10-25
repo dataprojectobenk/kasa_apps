@@ -1,5 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
-import { FaUserGraduate, FaBarcode, FaShoppingCart, FaTrash, FaCheckCircle, FaTimesCircle } from 'react-icons/fa';
+import { 
+    FaUserGraduate, FaBarcode, FaShoppingCart, FaTrash, 
+    FaCheckCircle, FaTimesCircle, FaExclamationTriangle, 
+    FaPrint, FaArrowRight, FaSpinner 
+} from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import api from '../services/api';
 import { formatRupiah } from '../utils/format';
@@ -9,6 +13,10 @@ export default function PosKasir() {
     // State untuk Modal Pencarian Produk (Tipe List)
     const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
     const [searchResults, setSearchResults] = useState([]);
+
+    // State Modal Status Transaksi (Anti-Gagal & Anti-Keliru Kasir)
+    const [trxErrorModal, setTrxErrorModal] = useState({ isOpen: false, message: '', details: '' });
+    const [trxSuccessModal, setTrxSuccessModal] = useState({ isOpen: false, transaksiId: null, sisaSaldo: 0, total: 0 });
 
     // State Kasir
     const [santri, setSantri] = useState(null);
@@ -159,9 +167,12 @@ export default function PosKasir() {
 
         setLoading(true);
 
+        const idempotencyKey = `${santri.nis}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+
         try {
             const payload = {
                 nis: santri.nis,
+                idempotency_key: idempotencyKey,
                 items: cart.length > 0 ? cart.map(item => ({
                     kode: item.kode,
                     jumlah: item.jumlah
@@ -179,16 +190,15 @@ export default function PosKasir() {
 
             if (response.data.status) {
                 const transaksiId = response.data.data.transaksi.id;
-                toast.success(
-                    <div className="text-center">
-                        <h3 className="font-bold text-lg">Pembayaran Sukses! 🎉</h3>
-                        <p className="text-sm">Sisa Saldo: {formatRupiah(response.data.data.sisa_saldo)}</p>
-                    </div>,
-                    { position: 'top-center', autoClose: 4000 }
-                );
-                if (window.confirm('Cetak struk untuk transaksi ini?')) {
-                    window.open(`/print-struk/${transaksiId}`, '_blank');
-                }
+                const sisaSaldo = response.data.data.sisa_saldo;
+
+                // Tampilkan Modal Sukses (Jelas dan bisa langsung cetak / lanjut)
+                setTrxSuccessModal({
+                    isOpen: true,
+                    transaksiId: transaksiId,
+                    sisaSaldo: sisaSaldo,
+                    total: totalBelanja,
+                });
 
                 // Reset Semua State untuk antrean berikutnya
                 setCart([]);
@@ -198,10 +208,20 @@ export default function PosKasir() {
                 setNominalInsidental('');
                 setKeteranganInsidental('');
                 setPinOtorisasi('');
-                inputSantriRef.current?.focus();
             }
         } catch (error) {
-            toast.error(error.response?.data?.pesan || 'Gagal memproses transaksi.');
+            const errorMsg = error.response?.data?.pesan 
+                || (error.code === 'ECONNABORTED' ? 'Koneksi ke server timeout / terputus.' : null)
+                || error.message 
+                || 'Gagal memproses transaksi.';
+
+            // BUKA MODAL PERINGATAN GAGAL MENCILOK (Kasir TIDAK BISA SALAH LIHAT)
+            setTrxErrorModal({
+                isOpen: true,
+                message: errorMsg,
+                details: 'Transaksi DIBATALKAN oleh sistem. Saldo santri TIDAK berkurang. JANGAN serahkan barang belanjaan kepada santri sebelum transaksi berhasil diulang.'
+            });
+            toast.error(errorMsg);
         } finally {
             setLoading(false);
         }
@@ -209,6 +229,95 @@ export default function PosKasir() {
 
     return (
         <div className="flex flex-col lg:flex-row gap-6 h-[calc(100vh-8rem)]">
+
+            {/* MODAL PERINGATAN KRITIS: TRANSAKSI GAGAL (KASIR TIDAK BISA SALAH LIHAT) */}
+            {trxErrorModal.isOpen && (
+                <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border-4 border-red-500 animate-bounce-short">
+                        <div className="bg-red-600 text-white p-6 text-center">
+                            <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-3">
+                                <FaExclamationTriangle className="text-4xl text-white animate-pulse" />
+                            </div>
+                            <h2 className="text-2xl font-black tracking-wide uppercase">TRANSAKSI GAGAL!</h2>
+                            <p className="text-red-100 font-bold text-sm mt-1">SALDO SANTRI BELUM TERPOTONG</p>
+                        </div>
+
+                        <div className="p-6 space-y-4">
+                            <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-900">
+                                <p className="font-bold text-xs text-red-700 uppercase tracking-wider mb-1">Penyebab Kegagalan:</p>
+                                <p className="font-bold text-base text-red-900">{trxErrorModal.message}</p>
+                            </div>
+
+                            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-900 text-sm">
+                                <p className="font-bold flex items-center gap-1.5 text-amber-800 text-xs uppercase tracking-wider">
+                                    ⚠️ INSTRUKSI KASIR:
+                                </p>
+                                <p className="mt-1 font-semibold text-slate-800">
+                                    {trxErrorModal.details}
+                                </p>
+                            </div>
+
+                            <button
+                                onClick={() => {
+                                    setTrxErrorModal({ isOpen: false, message: '', details: '' });
+                                    inputSantriRef.current?.focus();
+                                }}
+                                className="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-black text-base transition-colors shadow-lg"
+                            >
+                                SAYA MENGERTI, TUTUP & COBA LAGI
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL KONFIRMASI: TRANSAKSI SUKSES */}
+            {trxSuccessModal.isOpen && (
+                <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border-2 border-emerald-500">
+                        <div className="bg-emerald-600 text-white p-6 text-center">
+                            <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-2">
+                                <FaCheckCircle className="text-3xl text-white" />
+                            </div>
+                            <h2 className="text-2xl font-black tracking-wide">PEMBAYARAN SUKSES!</h2>
+                            <p className="text-emerald-100 text-xs mt-0.5">Saldo terpotong dan tercatat di database</p>
+                        </div>
+
+                        <div className="p-6 space-y-4">
+                            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+                                <div className="flex justify-between items-center text-sm">
+                                    <span className="text-slate-500">Total Belanja:</span>
+                                    <span className="font-bold text-slate-800">{formatRupiah(trxSuccessModal.total)}</span>
+                                </div>
+                                <div className="flex justify-between items-center text-sm border-t border-slate-200 pt-2">
+                                    <span className="text-slate-500 font-semibold">Sisa Saldo Santri:</span>
+                                    <span className="font-black text-emerald-600 text-lg">{formatRupiah(trxSuccessModal.sisaSaldo)}</span>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3 pt-2">
+                                <button
+                                    onClick={() => {
+                                        window.open(`/print-struk/${trxSuccessModal.transaksiId}`, '_blank');
+                                    }}
+                                    className="flex items-center justify-center gap-2 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-sm transition-colors border border-slate-300"
+                                >
+                                    <FaPrint /> Cetak Struk
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setTrxSuccessModal({ isOpen: false, transaksiId: null, sisaSaldo: 0, total: 0 });
+                                        inputSantriRef.current?.focus();
+                                    }}
+                                    className="flex items-center justify-center gap-2 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm transition-colors shadow-md"
+                                >
+                                    Lanjut Antrean <FaArrowRight />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* MODAL PENCARIAN PRODUK */}
             {isSearchModalOpen && (
@@ -499,7 +608,11 @@ export default function PosKasir() {
                         disabled={loading || !santri || (!isInsidental && cart.length === 0) || (isInsidental && cart.length === 0 && !nominalInsidental)}
                         className={`w-full py-4 text-white text-lg font-bold rounded-xl transition-all shadow-lg hover:shadow-xl disabled:shadow-none disabled:bg-slate-300 ${isInsidental ? 'bg-red-600 hover:bg-red-700' : 'bg-slate-900 hover:bg-slate-800'}`}
                     >
-                        {loading ? 'MEMPROSES...' : 'BAYAR SEKARANG'}
+                        {loading ? (
+                            <span className="flex items-center justify-center gap-2">
+                                <FaSpinner className="animate-spin text-xl" /> MEMPROSES TRANSAKSI...
+                            </span>
+                        ) : 'BAYAR SEKARANG'}
                     </button>
                 </div>
             </div>

@@ -54,6 +54,7 @@ class TransaksiController extends Controller
         $request->validate([
             'nis' => 'required|exists:santris,nis',
             'is_insidental' => 'nullable|boolean',
+            'idempotency_key' => 'nullable|string|max:100',
 
             'items' => 'required_unless:is_insidental,true|array',
             'items.*.kode' => 'required_with:items|exists:produks,kode',
@@ -64,6 +65,18 @@ class TransaksiController extends Controller
             'keterangan_insidental' => 'exclude_if:is_insidental,false|required_if:is_insidental,true|string',
             'pin_otorisasi' => 'exclude_if:is_insidental,false|required_if:is_insidental,true'
         ]);
+
+        // Proteksi Idempotency: Cegah double submit saat koneksi lag atau kasir klik berulang
+        if ($request->filled('idempotency_key')) {
+            $lockKey = "trx_lock_{$request->nis}_{$request->idempotency_key}";
+            if (\Illuminate\Support\Facades\Cache::has($lockKey)) {
+                return response()->json([
+                    'status' => false,
+                    'pesan' => 'Transaksi sedang diproses atau sudah terkirim. Mohon tunggu sebentar.'
+                ], 429);
+            }
+            \Illuminate\Support\Facades\Cache::put($lockKey, true, now()->addSeconds(10));
+        }
 
         $isInsidental = $request->boolean('is_insidental');
 
