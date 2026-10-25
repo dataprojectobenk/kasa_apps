@@ -14,7 +14,7 @@ class TopupHistory extends Model
 
     // relasi belongsto
     public function santri(){
-        return $this->belongsTo(Santri::class,'santri_id','id');
+        return $this->belongsTo(Santri::class,'santri_id','id')->withTrashed();
     }
 
     public function pengguna(){

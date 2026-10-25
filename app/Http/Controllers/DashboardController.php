@@ -40,22 +40,21 @@ class DashboardController extends Controller
      */
     private function getManagerStats()
     {
-        $today = Carbon::today();
-        $thisMonth = Carbon::now()->month;
-        $thisYear = Carbon::now()->year;
+        $todayStart = Carbon::today()->startOfDay();
+        $todayEnd = Carbon::today()->endOfDay();
+        $monthStart = Carbon::now()->startOfMonth();
+        $monthEnd = Carbon::now()->endOfMonth();
 
         // 1. Data Summary (Angka Besar)
-        $totalPenjualan = Transaksi::whereDate('created_at', $today)
+        $totalPenjualan = (float) Transaksi::whereBetween('created_at', [$todayStart, $todayEnd])
             ->where('status', 'PAID')
             ->sum('total');
 
-        $totalPembelian = Pembelian::whereMonth('tanggal', $thisMonth)
-            ->whereYear('tanggal', $thisYear)
+        $totalPembelian = (float) Pembelian::whereBetween('tanggal', [$monthStart, $monthEnd])
             ->where('status', 'completed')
             ->sum('total');
 
-        $totalTopUp = TopupHistory::whereMonth('tanggal', $thisMonth)
-            ->whereYear('tanggal', $thisYear)
+        $totalTopUp = (float) TopupHistory::whereBetween('tanggal', [$monthStart, $monthEnd])
             ->where('status', 'Berhasil')
             ->sum('nominal');
 
@@ -63,24 +62,31 @@ class DashboardController extends Controller
         $santriAktif = Santri::count();
 
         // 2. Data Grafik (Tren 7 Hari Terakhir: Uang Keluar vs Uang Masuk)
+        $sevenDaysStart = Carbon::today()->subDays(6)->startOfDay();
+        $sevenDaysEnd = Carbon::today()->endOfDay();
+
+        $dailySales = Transaksi::where('status', 'PAID')
+            ->whereBetween('created_at', [$sevenDaysStart, $sevenDaysEnd])
+            ->selectRaw('DATE(created_at) as tgl, SUM(total) as total')
+            ->groupBy('tgl')
+            ->pluck('total', 'tgl');
+
+        $dailyTopUp = TopupHistory::where('status', 'Berhasil')
+            ->whereBetween('tanggal', [$sevenDaysStart, $sevenDaysEnd])
+            ->selectRaw('DATE(tanggal) as tgl, SUM(nominal) as total')
+            ->groupBy('tgl')
+            ->pluck('total', 'tgl');
+
         $chartData = [];
         for ($i = 6; $i >= 0; $i--) {
             $date = Carbon::today()->subDays($i);
             $dateString = $date->format('Y-m-d');
             $displayDate = $date->format('d M');
 
-            $dailySales = Transaksi::whereDate('created_at', $dateString)
-                ->where('status', 'PAID')
-                ->sum('total');
-
-            $dailyTopUp = TopupHistory::whereDate('tanggal', $dateString)
-                ->where('status', 'Berhasil')
-                ->sum('nominal');
-
             $chartData[] = [
                 'tanggal' => $displayDate,
-                'penjualan' => $dailySales,
-                'topup' => $dailyTopUp,
+                'penjualan' => (float) ($dailySales[$dateString] ?? 0),
+                'topup' => (float) ($dailyTopUp[$dateString] ?? 0),
             ];
         }
 
@@ -107,43 +113,48 @@ class DashboardController extends Controller
      */
     private function getKasirStats($user)
     {
-        $today = Carbon::today();
+        $todayStart = Carbon::today()->startOfDay();
+        $todayEnd = Carbon::today()->endOfDay();
 
         // 1. Data Summary Kasir HARI INI
         $jumlahTransaksi = Transaksi::where('pengguna_id', $user->id)
-            ->whereDate('created_at', $today)
+            ->whereBetween('created_at', [$todayStart, $todayEnd])
             ->where('status', 'PAID')
             ->count();
 
-        $nominalDiproses = Transaksi::where('pengguna_id', $user->id)
-            ->whereDate('created_at', $today)
+        $nominalDiproses = (float) Transaksi::where('pengguna_id', $user->id)
+            ->whereBetween('created_at', [$todayStart, $todayEnd])
             ->where('status', 'PAID')
             ->sum('total');
 
         // 2. Data Tabel: 5 Transaksi Terakhir (Untuk validasi/komplain santri)
         $transaksiTerakhir = Transaksi::with('santri:id,nama,nis')
             ->where('pengguna_id', $user->id)
-            ->whereDate('created_at', $today)
+            ->whereBetween('created_at', [$todayStart, $todayEnd])
             ->latest()
             ->take(5)
             ->get(['id', 'santri_id', 'total', 'kode_trx', 'status', 'created_at']);
 
         // 3. Data Grafik (Tren Kinerja Kasir 7 Hari Terakhir)
+        $sevenDaysStart = Carbon::today()->subDays(6)->startOfDay();
+        $sevenDaysEnd = Carbon::today()->endOfDay();
+
+        $dailyPerformance = Transaksi::where('pengguna_id', $user->id)
+            ->where('status', 'PAID')
+            ->whereBetween('created_at', [$sevenDaysStart, $sevenDaysEnd])
+            ->selectRaw('DATE(created_at) as tgl, SUM(total) as total')
+            ->groupBy('tgl')
+            ->pluck('total', 'tgl');
+
         $chartData = [];
         for ($i = 6; $i >= 0; $i--) {
             $date = Carbon::today()->subDays($i);
             $dateString = $date->format('Y-m-d');
             $displayDate = $date->format('d M');
 
-            // Hitung total nominal transaksi HANYA untuk kasir yang sedang login
-            $dailyPerformance = Transaksi::where('pengguna_id', $user->id)
-                ->whereDate('created_at', $dateString)
-                ->where('status', 'PAID')
-                ->sum('total');
-
             $chartData[] = [
                 'tanggal' => $displayDate,
-                'nominal_diproses' => (double) $dailyPerformance,
+                'nominal_diproses' => (double) ($dailyPerformance[$dateString] ?? 0),
             ];
         }
 

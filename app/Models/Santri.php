@@ -9,12 +9,12 @@ use Laravel\Sanctum\HasApiTokens;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Santri extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\SantriFactory> */
-    use HasFactory,HasApiTokens,Notifiable;
+    use HasFactory, HasApiTokens, Notifiable, SoftDeletes;
 
     public $guarded = [];
 

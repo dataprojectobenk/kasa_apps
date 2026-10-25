@@ -19,6 +19,6 @@ class DetailTransaksi extends Model
         return $this->belongsTo(Transaksi::class,'transaksi_id','id');
     }
     public function produk(){
-        return $this->belongsTo(Produk::class,'produk_id','id');
+        return $this->belongsTo(Produk::class,'produk_id','id')->withTrashed();
     }
 }

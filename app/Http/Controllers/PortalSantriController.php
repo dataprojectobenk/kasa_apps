@@ -67,20 +67,33 @@ class PortalSantriController extends Controller
     public function history(Request $request)
     {
         $user = $request->user();
+        $limit = (int) $request->input('limit', 50);
 
-        $transaksi = Transaksi::where('santri_id', $user->id)
-            ->select('id', 'kode_trx', 'total as nominal','is_insidental','keterangan_insidental', 'saldo_akhir', 'created_at') // Tambahkan saldo_akhir
-            ->get()
+        $transaksiQuery = Transaksi::where('santri_id', $user->id)
+            ->select('id', 'kode_trx', 'total as nominal', 'is_insidental', 'keterangan_insidental', 'saldo_akhir', 'created_at')
+            ->latest('created_at');
+
+        $topupQuery = \App\Models\TopupHistory::where('santri_id', $user->id)
+            ->where('status', 'Berhasil')
+            ->select('id', 'id as kode_trx', 'nominal', 'saldo_akhir', 'created_at')
+            ->latest('created_at');
+
+        if ($request->filled('bulan') && $request->filled('tahun')) {
+            $transaksiQuery->whereMonth('created_at', $request->bulan)->whereYear('created_at', $request->tahun);
+            $topupQuery->whereMonth('created_at', $request->bulan)->whereYear('created_at', $request->tahun);
+        } else {
+            $transaksiQuery->limit($limit);
+            $topupQuery->limit($limit);
+        }
+
+        $transaksi = $transaksiQuery->get()
             ->map(function ($item) {
                 $item->jenis = 'keluar';
-                $item->keterangan = !$item->is_insidental?'Belanja Kantin':$item->keterangan_insidental;
+                $item->keterangan = !$item->is_insidental ? 'Belanja Kantin' : $item->keterangan_insidental;
                 return $item;
             });
 
-        $topup = \App\Models\TopupHistory::where('santri_id', $user->id)
-            ->where('status', 'Berhasil')
-            ->select('id', 'id as kode_trx', 'nominal', 'saldo_akhir', 'created_at') // Tambahkan saldo_akhir
-            ->get()
+        $topup = $topupQuery->get()
             ->map(function ($item) {
                 $item->jenis = 'masuk';
                 $item->keterangan = 'Top Up Saldo';

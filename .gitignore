@@ -2,6 +2,7 @@
 .DS_Store
 .env.backup
 .env.production
+.env.production.contoh
 .phpactor.json
 .phpunit.result.cache
 /.codex

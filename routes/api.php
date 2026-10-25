@@ -17,9 +17,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
 
-    // Public
-    Route::post('/admin/login', [UserController::class, 'login']);
-    Route::post('/santri/login', [PortalSantriController::class, 'login']);
+    // Public Auth dengan rate limiter (maksimal 10 percobaan per menit untuk cegah brute-force)
+    Route::post('/admin/login', [UserController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/santri/login', [PortalSantriController::class, 'login'])->middleware('throttle:10,1');
 
     Route::middleware('auth:sanctum')->group(function () {
 
@@ -101,8 +101,8 @@ Route::middleware('auth:sanctum')->get('/test-token', function (Request $request
 });
 
 
-// route public untuk bwa
-Route::middleware(CheckApiKey::class)->group(function () {
+// route public untuk bwa (dengan rate limiting 60 req/menit untuk stabilitas koneksi)
+Route::middleware([CheckApiKey::class, 'throttle:60,1'])->group(function () {
     Route::get('/bwa/santri/transaksi', [PosApiController::class, 'index']);
     Route::get('/bwa/santri/transaksi/{nis}', [PosApiController::class, 'show']);
     Route::get('/bwa/santri/transaksi/{nis}/{tgl}', [PosApiController::class, 'showByDate']);

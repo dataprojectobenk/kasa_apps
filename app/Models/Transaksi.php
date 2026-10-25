@@ -5,11 +5,12 @@ namespace App\Models;
 use App\Helpers\CodeGenerator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Transaksi extends Model
 {
     /** @use HasFactory<\Database\Factories\TransaksiFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     public $guarded = [];
 
@@ -22,7 +23,7 @@ class Transaksi extends Model
     // relasi belongs to
     public function santri()
     {
-        return $this->belongsTo(Santri::class, 'santri_id', 'id');
+        return $this->belongsTo(Santri::class, 'santri_id', 'id')->withTrashed();
     }
 
     public function pengguna()

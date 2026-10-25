@@ -18,6 +18,6 @@ class DetailPembelian extends Model
     }
 
     public function produk(){
-        return $this->belongsTo(Produk::class,'produk_id','id');
+        return $this->belongsTo(Produk::class,'produk_id','id')->withTrashed();
     }
 }
