@@ -11,7 +11,8 @@ import {
     FaSignOutAlt,
     FaChartLine,
     FaDatabase,
-    FaMoneyBillWave
+    FaMoneyBillWave,
+    FaKey
 } from 'react-icons/fa';
 import { clearAuth, getUser } from '../utils/auth';
 import { FaBarcode, FaChartDiagram, FaGear, FaGears, FaUserGear } from 'react-icons/fa6';
@@ -54,6 +55,7 @@ export default function Layout() {
             groupTitle: 'Pengaturan & Sistem',
             items: [
                 { title: 'Manajemen Pengguna', path: '/manajemen-user', icon: <FaUserGear />, role: ['m'] },
+                { title: 'Pengaturan PIN', path: '/pengaturan-pin', icon: <FaKey />, role: ['m'] },
                 { title: 'Backup & Export', path: '/backup-export', icon: <FaDatabase />, role: ['m'] },
             ]
         }

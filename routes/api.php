@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LaporanTransaksiController;
 use App\Http\Controllers\PembelianController;
+use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PortalSantriController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\SantriController;
@@ -55,6 +56,10 @@ Route::prefix('v1')->group(function () {
             Route::post('/tarik-saldo', [TarikSaldoController::class, 'store']);
             Route::get('/laporan/tarik-saldo', [TarikSaldoController::class, 'index']);
             Route::get('/tarik-saldo/{id}', [TarikSaldoController::class, 'show']);
+
+            // Pengaturan Sistem & PIN Otorisasi Dinamis (Manager)
+            Route::get('/pengaturan/pin-info', [PengaturanController::class, 'getPinInfo']);
+            Route::post('/pengaturan/pin-otorisasi', [PengaturanController::class, 'updatePinOtorisasi']);
 
             Route::apiResource('/users', UserController::class);
             Route::apiResource('/santri', SantriController::class);

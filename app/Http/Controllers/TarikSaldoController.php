@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\CodeGenerator;
+use App\Models\Pengaturan;
 use App\Models\Santri;
 use App\Models\Transaksi;
 use Illuminate\Http\Request;
@@ -31,9 +32,8 @@ class TarikSaldoController extends Controller
             'pin_otorisasi.required' => 'PIN Otorisasi wajib diisi.',
         ]);
 
-        // Verifikasi PIN Otorisasi
-        $pinRahasia = env('PIN_INSIDENTAL', '123456');
-        if ($request->pin_otorisasi !== $pinRahasia) {
+        // Verifikasi PIN Otorisasi Dinamis
+        if (!Pengaturan::verifyPin($request->pin_otorisasi)) {
             return response()->json([
                 'status' => false,
                 'pesan' => 'PIN Otorisasi salah! Penarikan saldo ditolak.'

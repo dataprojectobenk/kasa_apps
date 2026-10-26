@@ -28,6 +28,7 @@ import LaporanNeracaBulanan from './pages/LaporanNeracaBulanan';
 import BackupExport from './pages/BackupExport';
 import TarikSaldo from './pages/TarikSaldo';
 import StrukTarikSaldo from './pages/StrukTarikSaldo';
+import PengaturanPin from './pages/PengaturanPin';
 
 // Komponen Pembantu untuk Redirect Default Berdasarkan Role
 const RootRedirect = () => {
@@ -92,6 +93,7 @@ export default function Main() {
               <Route path="/produk" element={<DataProduk />} />
               <Route path="/pembelian" element={<PembelianList />} />
               <Route path='/manajemen-user' element={<ManajemenPengguna />} />
+              <Route path='/pengaturan-pin' element={<PengaturanPin />} />
               <Route path='/backup-export' element={<BackupExport />} />
               {/* Tambahkan rute khusus admin/manager lainnya di sini nanti */}
             </Route>

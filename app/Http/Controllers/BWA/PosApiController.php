@@ -4,6 +4,7 @@ namespace App\Http\Controllers\BWA;
 
 use App\Helpers\CodeGenerator;
 use App\Http\Controllers\Controller;
+use App\Models\Pengaturan;
 use App\Models\Santri;
 use App\Models\Transaksi;
 use Carbon\Carbon;
@@ -132,8 +133,7 @@ class PosApiController extends Controller
 
         // SKENARIO 1: TARIK TUNAI KEBUTUHAN MENDESAK (UANG SAKU/DARURAT)
         if ($isTarikTunai) {
-            $pinRahasia = env('PIN_INSIDENTAL', '123456');
-            if ($request->input('pin_otorisasi') !== $pinRahasia) {
+            if (!Pengaturan::verifyPin($request->input('pin_otorisasi'))) {
                 return response()->json([
                     'status' => false,
                     'pesan' => 'PIN Otorisasi salah! Penarikan saldo tunai ditolak.'
