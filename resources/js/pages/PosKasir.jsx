@@ -42,6 +42,13 @@ export default function PosKasir() {
     const tagihanInsidental = isInsidental ? (parseInt(nominalInsidental) || 0) : 0;
     const totalBelanja = cartTotal + tagihanInsidental;
 
+    // Sisa Kuota Limit Real-Time
+    const sisaLimitSaatIni = santri 
+        ? (santri.sisa_limit_hari_ini !== undefined ? santri.sisa_limit_hari_ini : Math.max(0, (santri.limit_trx ?? 20000) - (santri.belanja_hari_ini || 0)))
+        : 0;
+    const isOverLimit = santri ? totalBelanja > sisaLimitSaatIni : false;
+    const isKurangSaldo = santri ? totalBelanja > santri.saldo : false;
+
     useEffect(() => {
         inputProdukRef.current?.focus();
     }, []);
@@ -149,20 +156,19 @@ export default function PosKasir() {
     const handleCheckout = async () => {
         if (!santri) return toast.warning('Silakan scan kartu Santri terlebih dahulu!');
 
-        // Bypass keranjang kosong jika Insidental aktif dan nominal diisi
-        if (!isInsidental && cart.length === 0) return toast.warning('Keranjang masih kosong!');
-        if (isInsidental && cart.length === 0 && tagihanInsidental <= 0) {
-            return toast.warning('Masukkan nominal insidental atau tambahkan barang!');
+        if (totalBelanja <= 0) return toast.warning('Keranjang belanja masih kosong!');
+
+        if (isKurangSaldo) {
+            return toast.error(`Saldo santri tidak mencukupi! Saldo saat ini: ${formatRupiah(santri.saldo)}`);
         }
 
-        // Logika Validasi Otorisasi vs Reguler
-        if (!isInsidental) {
-            if (totalBelanja > santri.saldo) return toast.error('Saldo santri tidak mencukupi!');
-            if (totalBelanja > santri.limit_trx) return toast.error('Total melebihi sisa limit harian santri!');
-        } else {
-            if (tagihanInsidental <= 0 && cart.length === 0) return toast.warning('Nominal tagihan insidental wajib diisi!');
-            if (!keteranganInsidental.trim()) return toast.warning('Keterangan insidental wajib diisi!');
-            if (!pinOtorisasi) return toast.warning('PIN Otorisasi wajib diisi!');
+        if (isOverLimit) {
+            return toast.error(`Total belanja melebihi sisa limit harian santri! Sisa kuota hari ini: ${formatRupiah(sisaLimitSaatIni)}`);
+        }
+
+        if (isInsidental) {
+            if (tagihanInsidental <= 0) return toast.warning('Nominal belanja manual wajib diisi!');
+            if (!keteranganInsidental.trim()) return toast.warning('Nama/keterangan barang manual wajib diisi!');
         }
 
         setLoading(true);
@@ -178,12 +184,8 @@ export default function PosKasir() {
                     jumlah: item.jumlah
                 })) : [],
                 is_insidental: isInsidental,
-                
-                // PERBAIKAN: Kirim null jika isInsidental false, kirim angka jika true
                 nominal_insidental: isInsidental ? tagihanInsidental : null, 
-                
                 keterangan_insidental: isInsidental ? keteranganInsidental : null,
-                pin_otorisasi: isInsidental ? pinOtorisasi : null,
             };
 
             const response = await api.post('/admin/transaksi', payload);
@@ -485,14 +487,32 @@ export default function PosKasir() {
                                     <p className="text-xs text-emerald-600 font-semibold">{santri.nis}</p>
                                 </div>
                             </div>
-                            <div className="space-y-2 text-sm pt-2 border-t border-emerald-200">
-                                <div className="flex justify-between">
-                                    <span className="text-slate-600">Saldo Tersedia</span>
-                                    <span className={`font-bold ${santri.saldo < 0 ? 'text-red-600' : 'text-slate-800'}`}>{formatRupiah(santri.saldo)}</span>
+                            <div className="space-y-1.5 text-xs pt-2 border-t border-emerald-200">
+                                <div className="flex justify-between items-center">
+                                    <span className="text-slate-600">Saldo Tersedia:</span>
+                                    <span className={`font-bold ${santri.saldo < 0 ? 'text-red-600' : 'text-slate-800'}`}>
+                                        {santri.saldo < 0 ? `-${formatRupiah(Math.abs(santri.saldo))} (Hutang)` : formatRupiah(santri.saldo)}
+                                    </span>
                                 </div>
-                                <div className="flex justify-between">
-                                    <span className="text-slate-600">Limit Harian</span>
-                                    <span className="font-bold text-slate-800">{formatRupiah(santri.limit_trx)}</span>
+                                <div className="flex justify-between items-center">
+                                    <span className="text-slate-600">Limit Harian:</span>
+                                    <span className="font-semibold text-slate-800">{formatRupiah(santri.limit_trx)}</span>
+                                </div>
+                                <div className="flex justify-between items-center">
+                                    <span className="text-slate-600">Belanja Hari Ini:</span>
+                                    <span className="font-semibold text-slate-700">{formatRupiah(santri.belanja_hari_ini || 0)}</span>
+                                </div>
+                                <div className="flex justify-between items-center pt-1 border-t border-emerald-200 font-bold">
+                                    <span className="text-slate-700">Sisa Kuota Belanja:</span>
+                                    <span className={`px-2 py-0.5 rounded text-xs ${
+                                        sisaLimitSaatIni <= 0 
+                                            ? 'bg-red-100 text-red-700 font-black' 
+                                            : sisaLimitSaatIni <= (santri.limit_trx * 0.5) 
+                                                ? 'bg-amber-100 text-amber-800' 
+                                                : 'bg-emerald-100 text-emerald-800'
+                                    }`}>
+                                        {formatRupiah(sisaLimitSaatIni)}
+                                    </span>
                                 </div>
                             </div>
                             <button
@@ -537,7 +557,7 @@ export default function PosKasir() {
                         </li>
                     </ul>
 
-                    {/* Toggle & Form Transaksi Insidental */}
+                    {/* Toggle & Form Belanja Manual (Non-Barcode) */}
                     <div className="mb-4">
                         <label className="flex items-center cursor-pointer mb-2">
                             <div className="relative">
@@ -554,25 +574,25 @@ export default function PosKasir() {
                                         }
                                     }}
                                 />
-                                <div className={`block w-10 h-6 rounded-full transition-colors ${isInsidental ? 'bg-red-500' : 'bg-slate-200'}`}></div>
+                                <div className={`block w-10 h-6 rounded-full transition-colors ${isInsidental ? 'bg-emerald-600' : 'bg-slate-200'}`}></div>
                                 <div className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${isInsidental ? 'transform translate-x-4' : ''}`}></div>
                             </div>
                             <div className="ml-3 text-xs font-bold text-slate-700 uppercase tracking-wide">
-                                Transaksi Insidental
+                                + Belanja Manual (Non-Barcode)
                             </div>
                         </label>
 
                         {isInsidental && (
-                            <div className="mt-3 space-y-3 p-3 bg-red-50 border border-red-100 rounded-lg animate-fade-in-up">
-                                <div className="text-[11px] text-red-600 font-semibold uppercase tracking-wider mb-1">
-                                    Input Biaya Darurat
+                            <div className="mt-2 space-y-2 p-3 bg-slate-50 border border-slate-200 rounded-xl animate-fade-in-up">
+                                <div className="text-[11px] text-slate-600 font-bold uppercase tracking-wider mb-1">
+                                    Barang Titipan / Non-Katalog (Terikat Limit)
                                 </div>
                                 <div>
                                     <input
                                         type="number"
-                                        placeholder="Nominal Biaya (Rp)"
+                                        placeholder="Nominal Harga (Rp) *"
                                         min="1"
-                                        className="w-full px-3 py-2 text-sm border border-red-200 rounded focus:outline-none focus:ring-1 focus:ring-red-500 bg-white font-bold text-red-600"
+                                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white font-bold text-slate-800"
                                         value={nominalInsidental}
                                         onChange={(e) => setNominalInsidental(e.target.value)}
                                         required
@@ -581,21 +601,10 @@ export default function PosKasir() {
                                 <div>
                                     <input
                                         type="text"
-                                        placeholder="Keterangan (Cth: Beli Obat)"
-                                        className="w-full px-3 py-2 text-sm border border-red-200 rounded focus:outline-none focus:ring-1 focus:ring-red-500 bg-white"
+                                        placeholder="Nama / Catatan Barang (Cth: Gorengan Titipan 3x)"
+                                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white"
                                         value={keteranganInsidental}
                                         onChange={(e) => setKeteranganInsidental(e.target.value)}
-                                        required
-                                    />
-                                </div>
-                                <div>
-                                    <input
-                                        type="password"
-                                        placeholder="PIN Otorisasi Asrama"
-                                        maxLength="6"
-                                        className="w-full px-3 py-2 text-sm border border-red-200 rounded focus:outline-none focus:ring-1 focus:ring-red-500 tracking-widest font-mono bg-white"
-                                        value={pinOtorisasi}
-                                        onChange={(e) => setPinOtorisasi(e.target.value)}
                                         required
                                     />
                                 </div>
@@ -603,16 +612,38 @@ export default function PosKasir() {
                         )}
                     </div>
 
+                    {/* Banner Peringatan Overlimit & Saldo Kurang */}
+                    {santri && isOverLimit && (
+                        <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold flex items-center gap-2 animate-pulse">
+                            <FaExclamationTriangle className="text-red-500 shrink-0 text-base" />
+                            <span>MELEBIHI SISA KUOTA JAJAN HARI INI ({formatRupiah(sisaLimitSaatIni)}). TRANSAKSI DITOLAK!</span>
+                        </div>
+                    )}
+                    {santri && !isOverLimit && isKurangSaldo && (
+                        <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold flex items-center gap-2">
+                            <FaExclamationTriangle className="text-red-500 shrink-0 text-base" />
+                            <span>SALDO SANTRI ({formatRupiah(santri.saldo)}) TIDAK MENCUKUPI UNTUK BELANJA INI.</span>
+                        </div>
+                    )}
+
                     <button
                         onClick={handleCheckout}
-                        disabled={loading || !santri || (!isInsidental && cart.length === 0) || (isInsidental && cart.length === 0 && !nominalInsidental)}
-                        className={`w-full py-4 text-white text-lg font-bold rounded-xl transition-all shadow-lg hover:shadow-xl disabled:shadow-none disabled:bg-slate-300 ${isInsidental ? 'bg-red-600 hover:bg-red-700' : 'bg-slate-900 hover:bg-slate-800'}`}
+                        disabled={loading || !santri || totalBelanja <= 0 || isOverLimit || isKurangSaldo}
+                        className={`w-full py-4 text-white text-lg font-bold rounded-xl transition-all shadow-lg hover:shadow-xl disabled:shadow-none disabled:bg-slate-300 ${
+                            isOverLimit || isKurangSaldo ? 'bg-red-500 cursor-not-allowed' : 'bg-slate-900 hover:bg-slate-800'
+                        }`}
                     >
                         {loading ? (
                             <span className="flex items-center justify-center gap-2">
                                 <FaSpinner className="animate-spin text-xl" /> MEMPROSES TRANSAKSI...
                             </span>
-                        ) : 'BAYAR SEKARANG'}
+                        ) : isOverLimit ? (
+                            'KUOTA BELANJA HABIS / OVERLIMIT'
+                        ) : isKurangSaldo ? (
+                            'SALDO TIDAK MENCUKUPI'
+                        ) : (
+                            'BAYAR SEKARANG'
+                        )}
                     </button>
                 </div>
             </div>

@@ -93,10 +93,6 @@ export default function TarikSaldo() {
             return toast.warning('Nominal penarikan minimal Rp 1.000.');
         }
 
-        if (nominalNum > santri.saldo) {
-            return toast.error(`Saldo santri tidak mencukupi! Sisa saldo: ${formatRupiah(santri.saldo)}`);
-        }
-
         if (!keterangan.trim()) {
             return toast.warning('Keterangan / keperluan penarikan wajib diisi.');
         }
@@ -289,8 +285,10 @@ export default function TarikSaldo() {
                                     <span className="font-medium text-slate-700 italic max-w-50 truncate">{successModal.transaksi?.keterangan_insidental}</span>
                                 </div>
                                 <div className="flex justify-between items-center text-sm border-t border-slate-200 pt-2">
-                                    <span className="text-slate-500 font-semibold">Sisa Saldo:</span>
-                                    <span className="font-bold text-emerald-600 text-base">{formatRupiah(successModal.sisaSaldo)}</span>
+                                    <span className="text-slate-500 font-semibold">{successModal.sisaSaldo < 0 ? 'Hutang Santri:' : 'Sisa Saldo:'}</span>
+                                    <span className={`font-bold text-base ${successModal.sisaSaldo < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                                        {successModal.sisaSaldo < 0 ? `-${formatRupiah(Math.abs(successModal.sisaSaldo))} (Hutang)` : formatRupiah(successModal.sisaSaldo)}
+                                    </span>
                                 </div>
                             </div>
 
@@ -459,6 +457,16 @@ export default function TarikSaldo() {
                                             </button>
                                         )}
                                     </div>
+
+                                    {/* Peringatan Penarikan Melebihi Saldo Menjadi Hutang */}
+                                    {santri && parseFloat(nominal) > santri.saldo && (
+                                        <div className="mt-2.5 p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2.5 text-xs text-amber-800 animate-fade-in-up">
+                                            <FaExclamationTriangle className="text-amber-600 text-sm mt-0.5 shrink-0" />
+                                            <div>
+                                                <span className="font-bold">Kebutuhan Mendesak (Melebihi Saldo):</span> Saldo santri saat ini {formatRupiah(santri.saldo)}. Penarikan sebesar {formatRupiah(parseFloat(nominal))} akan menghasilkan saldo minus dan tercatat sebagai <strong>Hutang Santri ke Pesantren</strong> sebesar {formatRupiah(parseFloat(nominal) - santri.saldo)}.
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Input Keterangan Keperluan */}

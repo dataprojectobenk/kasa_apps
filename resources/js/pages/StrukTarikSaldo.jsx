@@ -89,12 +89,25 @@ export default function StrukTarikSaldo() {
                 </div>
             </div>
 
-            {/* Sisa Saldo Santri */}
+            {/* Sisa Saldo Santri & Status Hutang */}
             <div className="border-b border-dashed border-black mb-3 pb-2 text-[11px]">
-                <div className="flex justify-between">
-                    <span>Sisa Saldo:</span>
-                    <span className="font-bold">{formatRupiah(transaksi.saldo_akhir)}</span>
-                </div>
+                {parseFloat(transaksi.saldo_akhir) < 0 ? (
+                    <div className="space-y-1">
+                        <div className="flex justify-between font-bold">
+                            <span>Status Saldo:</span>
+                            <span className="text-[10px] uppercase font-bold text-red-600">MINUS (HUTANG)</span>
+                        </div>
+                        <div className="flex justify-between font-black text-[12px]">
+                            <span>Hutang ke Pesantren:</span>
+                            <span>{formatRupiah(Math.abs(transaksi.saldo_akhir))}</span>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="flex justify-between">
+                        <span>Sisa Saldo:</span>
+                        <span className="font-bold">{formatRupiah(transaksi.saldo_akhir)}</span>
+                    </div>
+                )}
             </div>
 
             {/* Tanda Tangan */}

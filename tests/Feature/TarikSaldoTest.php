@@ -73,22 +73,28 @@ class TarikSaldoTest extends TestCase
         $this->assertStringStartsWith('WD', $trx->kode_trx);
     }
 
-    public function test_reject_withdraw_when_saldo_is_insufficient(): void
+    public function test_can_withdraw_cash_when_saldo_is_insufficient_recording_debt(): void
     {
         $response = $this->postJson('/api/v1/admin/tarik-saldo', [
             'nis' => '12345',
-            'nominal' => 200000, // Saldo hanya 150.000
-            'keterangan' => 'Penarikan melebihi saldo',
+            'nominal' => 200000, // Saldo awal 150.000, tarik 200.000
+            'keterangan' => 'Kebutuhan mendesak biaya berobat luar',
             'pin_otorisasi' => env('PIN_INSIDENTAL', '123456'),
         ]);
 
-        $response->assertStatus(400)
+        $response->assertStatus(201)
             ->assertJson([
-                'status' => false,
+                'status' => true,
+                'is_hutang' => true,
+                'data' => [
+                    'sisa_saldo' => -50000,
+                    'is_hutang' => true,
+                    'nominal_hutang' => 50000,
+                ],
             ]);
 
-        // Saldo tetap utuh
-        $this->assertEquals(150000, $this->santri->fresh()->saldo);
+        // Saldo santri menjadi minus 50.000 (hutang ke pesantren)
+        $this->assertEquals(-50000, (float) $this->santri->fresh()->saldo);
     }
 
     public function test_reject_withdraw_with_invalid_pin(): void

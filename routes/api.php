@@ -87,6 +87,7 @@ Route::prefix('v1')->group(function () {
 
             /* Bwa api  */
             Route::post('/bwa/transaksi', [PosApiController::class, 'postTransaksi']);
+            Route::post('/bwa/tarik-saldo', [PosApiController::class, 'postTransaksi']);
         });
 
         // ===========================

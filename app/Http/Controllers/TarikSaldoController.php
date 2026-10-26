@@ -43,19 +43,12 @@ class TarikSaldoController extends Controller
         $santri = Santri::where('nis', $request->nis)->firstOrFail();
         $nominal = (float) $request->nominal;
 
-        // Validasi Saldo Mencukupi
-        if ($santri->saldo < $nominal) {
-            return response()->json([
-                'status' => false,
-                'pesan' => 'Saldo santri tidak mencukupi untuk ditarik! Sisa saldo saat ini: Rp ' . number_format($santri->saldo, 0, ',', '.')
-            ], 400);
-        }
-
         DB::beginTransaction();
         try {
-            // Potong saldo santri
+            // Potong saldo santri (kebutuhan mendesak diizinkan saldo minus dan tercatat sebagai hutang ke pesantren)
             $santri->decrement('saldo', $nominal);
-            $saldoAkhir = $santri->fresh()->saldo;
+            $saldoAkhir = (float) $santri->fresh()->saldo;
+            $isHutang = $saldoAkhir < 0;
 
             // Generate kode transaksi penarikan uang saku (WD: Withdrawal)
             $kodeTrx = CodeGenerator::transaksiKodeGenerator('WD', Transaksi::class, 'kode_trx', 4);
@@ -75,12 +68,19 @@ class TarikSaldoController extends Controller
 
             DB::commit();
 
+            $pesanSukses = $isHutang
+                ? 'Penarikan kebutuhan mendesak berhasil diproses! Saldo menjadi minus Rp ' . number_format(abs($saldoAkhir), 0, ',', '.') . ' (Tercatat sebagai hutang santri ke pesantren).'
+                : 'Penarikan saldo tunai berhasil diproses!';
+
             return response()->json([
                 'status' => true,
-                'pesan' => 'Penarikan saldo tunai berhasil diproses!',
+                'pesan' => $pesanSukses,
+                'is_hutang' => $isHutang,
                 'data' => [
                     'transaksi' => $transaksi->load(['santri', 'pengguna']),
                     'sisa_saldo' => $saldoAkhir,
+                    'is_hutang' => $isHutang,
+                    'nominal_hutang' => $isHutang ? abs($saldoAkhir) : 0,
                 ]
             ], 201);
 

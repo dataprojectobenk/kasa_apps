@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Santri;
 use App\Models\TopupHistory;
+use App\Models\Transaksi;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -276,6 +278,31 @@ class SantriController extends Controller
             ], 500);
         }
     }
+
+    /**
+     * Lampirkan informasi kalkulasi limit harian & status keuangan terkini santri.
+     */
+    private function attachLimitInfo(Santri $santri): Santri
+    {
+        $belanjaHariIni = (float) Transaksi::where('santri_id', $santri->id)
+            ->whereDate('tanggal', Carbon::today())
+            ->where('status', 'PAID')
+            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
+            ->sum('total');
+
+        $limitHarian = (float) ($santri->limit_trx ?? 20000);
+        $sisaLimit = max(0, $limitHarian - $belanjaHariIni);
+        $saldo = (float) $santri->saldo;
+        $isHutang = $saldo < 0;
+
+        $santri->belanja_hari_ini = $belanjaHariIni;
+        $santri->sisa_limit_hari_ini = $sisaLimit;
+        $santri->is_hutang = $isHutang;
+        $santri->nominal_hutang = $isHutang ? abs($saldo) : 0;
+
+        return $santri;
+    }
+
     // --- Cari Data Santri untuk Kasir ---
     public function search(Request $request)
     {
@@ -296,6 +323,7 @@ class SantriController extends Controller
 
 
         if ($santri) {
+            $santri = $this->attachLimitInfo($santri);
             return response()->json([
                 'status' => true,
                 'message' => 'Santri ditemukan.',
@@ -311,6 +339,7 @@ class SantriController extends Controller
             ->get();
 
         if ($santriByName->isNotEmpty()) {
+            $santriByName->transform(fn ($s) => $this->attachLimitInfo($s));
             return response()->json([
                 'status' => true,
                 'message' => 'Santri ditemukan berdasarkan nama.',

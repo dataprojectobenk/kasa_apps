@@ -56,14 +56,14 @@ class TransaksiController extends Controller
             'is_insidental' => 'nullable|boolean',
             'idempotency_key' => 'nullable|string|max:100',
 
-            'items' => 'required_unless:is_insidental,true|array',
+            'items' => 'nullable|array',
             'items.*.kode' => 'required_with:items|exists:produks,kode',
             'items.*.jumlah' => 'required_with:items|integer|min:1',
 
-            // PERBAIKAN: Tambahkan exclude_if agar field diabaikan saat is_insidental = false
-            'nominal_insidental' => 'exclude_if:is_insidental,false|required_if:is_insidental,true|numeric|min:1',
-            'keterangan_insidental' => 'exclude_if:is_insidental,false|required_if:is_insidental,true|string',
-            'pin_otorisasi' => 'exclude_if:is_insidental,false|required_if:is_insidental,true'
+            // Belanja manual (non-barcode)
+            'nominal_insidental' => 'nullable|numeric|min:0',
+            'keterangan_insidental' => 'nullable|string',
+            'pin_otorisasi' => 'nullable|string'
         ]);
 
         // Proteksi Idempotency: Cegah double submit saat koneksi lag atau kasir klik berulang
@@ -78,15 +78,7 @@ class TransaksiController extends Controller
             \Illuminate\Support\Facades\Cache::put($lockKey, true, now()->addSeconds(10));
         }
 
-        $isInsidental = $request->boolean('is_insidental');
-
-        if ($isInsidental) {
-            $pinRahasia = env('PIN_INSIDENTAL', '123456');
-            if ($request->pin_otorisasi !== $pinRahasia) {
-                return response()->json(['status' => false, 'pesan' => 'PIN Otorisasi salah! Transaksi ditolak.'], 403);
-            }
-        }
-
+        $isInsidental = $request->boolean('is_insidental') || ((float) $request->nominal_insidental > 0);
         $santri = Santri::where('nis', $request->nis)->first();
 
         // 2. Kalkulasi Total Belanja (Fisik + Insidental)
@@ -116,28 +108,42 @@ class TransaksiController extends Controller
             }
         }
 
-        // Tambahkan nominal insidental jika mode darurat aktif
-        if ($isInsidental) {
-            $totalBelanja += $request->nominal_insidental;
+        // Tambahkan nominal belanja manual jika ada
+        if ($request->filled('nominal_insidental') && (float) $request->nominal_insidental > 0) {
+            $totalBelanja += (float) $request->nominal_insidental;
         }
 
-        // 3. Validasi Keuangan Normal (Hanya jika BUKAN insidental)
-        if (!$isInsidental) {
-            if ($santri->saldo < $totalBelanja) {
-                return response()->json(['status' => false, 'pesan' => 'Saldo santri tidak mencukupi!'], 400);
-            }
+        if ($totalBelanja <= 0) {
+            return response()->json([
+                'status' => false,
+                'pesan' => 'Keranjang belanja masih kosong!'
+            ], 400);
+        }
 
-            $pemakaianHariIni = Transaksi::where('santri_id', $santri->id)
-                ->whereDate('tanggal', Carbon::today())
-                ->where('is_insidental', false)
-                ->sum('total');
+        // 3. Validasi Keuangan: Seluruh belanja kantin WAJIB terikat saldo & limit mutlak
+        // A. Cek Saldo Mencukupi (Belanja kantin dilarang menghasilkan saldo minus)
+        if ($santri->saldo < $totalBelanja) {
+            return response()->json([
+                'status' => false,
+                'pesan' => 'Transaksi ditolak! Saldo santri tidak mencukupi untuk belanja. Saldo saat ini: Rp ' . number_format($santri->saldo, 0, ',', '.')
+            ], 400);
+        }
 
-            if (($pemakaianHariIni + $totalBelanja) > $santri->limit_trx) {
-                return response()->json([
-                    'status' => false,
-                    'pesan' => 'Melebihi limit belanja harian! Sisa limit hari ini: Rp ' . number_format($santri->limit_trx - $pemakaianHariIni, 0, ',', '.')
-                ], 400);
-            }
+        // B. Cek Limit Harian Mutlak (Akumulasi seluruh belanja hari ini)
+        $pemakaianHariIni = (float) Transaksi::where('santri_id', $santri->id)
+            ->whereDate('tanggal', Carbon::today())
+            ->where('status', 'PAID')
+            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
+            ->sum('total');
+
+        $limitHarian = (float) ($santri->limit_trx ?? 20000);
+        $sisaLimit = max(0, $limitHarian - $pemakaianHariIni);
+
+        if ($totalBelanja > $sisaLimit) {
+            return response()->json([
+                'status' => false,
+                'pesan' => 'Transaksi ditolak! Total belanja melebihi sisa limit harian santri. Sisa kuota hari ini: Rp ' . number_format($sisaLimit, 0, ',', '.')
+            ], 400);
         }
 
         // 4. EKSEKUSI DATABASE TRANSACTION
@@ -154,8 +160,9 @@ class TransaksiController extends Controller
                 'saldo_akhir' => $saldoSisa,
                 'status' => 'PAID',
                 'tanggal' => now(),
+                'jenis_transaksi' => 'BELANJA',
                 'is_insidental' => $isInsidental,
-                'keterangan_insidental' => $isInsidental ? $request->keterangan_insidental : null,
+                'keterangan_insidental' => $isInsidental ? ($request->keterangan_insidental ?? 'Belanja Manual') : null,
             ]);
 
             // Simpan detail hanya jika ada barang fisik
