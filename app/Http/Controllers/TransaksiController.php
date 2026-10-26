@@ -57,7 +57,7 @@ class TransaksiController extends Controller
             'idempotency_key' => 'nullable|string|max:100',
 
             'items' => 'nullable|array',
-            'items.*.kode' => 'required_with:items|exists:produks,kode',
+            'items.*.kode' => 'required_with:items|string',
             'items.*.jumlah' => 'required_with:items|integer|min:1',
 
             // Belanja manual (non-barcode)
@@ -88,7 +88,16 @@ class TransaksiController extends Controller
         // Hitung barang fisik jika ada di keranjang
         if ($request->has('items') && is_array($request->items)) {
             foreach ($request->items as $item) {
-                $produk = Produk::where('kode', $item['kode'])->first();
+                $produk = Produk::where('kode', $item['kode'])
+                    ->orWhere('barcode', $item['kode'])
+                    ->first();
+
+                if (!$produk) {
+                    return response()->json([
+                        'status' => false,
+                        'pesan' => "Produk dengan kode '{$item['kode']}' tidak ditemukan."
+                    ], 404);
+                }
 
                 if ($produk->stok < $item['jumlah']) {
                     return response()->json([

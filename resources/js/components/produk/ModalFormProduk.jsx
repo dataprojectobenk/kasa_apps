@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { FaTimes, FaSave, FaBarcode, FaCheckCircle } from 'react-icons/fa';
+import { FaTimes, FaSave, FaBarcode, FaCheckCircle, FaQrcode } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 
 export default function ModalFormProduk({ isOpen, onClose, onSuccess, editData }) {
     const initialForm = {
         kode: '',
+        barcode: '',
         deskripsi: '',
         harga_beli: '',
         harga_jual: '',
@@ -21,6 +22,7 @@ export default function ModalFormProduk({ isOpen, onClose, onSuccess, editData }
             if (editData) {
                 setFormData({
                     kode: editData.kode || '',
+                    barcode: editData.barcode || '',
                     deskripsi: editData.deskripsi || '',
                     harga_beli: editData.harga_beli || '',
                     harga_jual: editData.harga_jual || '',
@@ -64,7 +66,7 @@ export default function ModalFormProduk({ isOpen, onClose, onSuccess, editData }
                 const firstError = Object.values(errors)[0][0];
                 toast.error(firstError);
             } else {
-                toast.error('Terjadi kesalahan pada server saat menyimpan produk.');
+                toast.error(error.response?.data?.message || 'Terjadi kesalahan pada server saat menyimpan produk.');
             }
         } finally {
             setLoading(false);
@@ -92,23 +94,51 @@ export default function ModalFormProduk({ isOpen, onClose, onSuccess, editData }
                 <form onSubmit={handleSubmit}>
                     <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm">
 
-                        <div className="sm:col-span-2">
-                            <label className="block font-medium text-slate-700 mb-1">Kode / Barcode Barang</label>
+                        {/* Kode Internal Sistem (Otomatis) */}
+                        <div>
+                            <label className="block font-medium text-slate-700 mb-1">
+                                Kode Internal Sistem
+                            </label>
                             <input
                                 type="text"
                                 name="kode"
-                                // Jika edit, tampilkan kode lama. Jika tambah baru, tampilkan teks placeholder
-                                value={editData ? formData.kode : 'Otomatis dibuat oleh sistem'}
-                                disabled // Kunci inputnya
+                                value={editData ? formData.kode : 'Otomatis dibuat sistem'}
+                                disabled
                                 className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-slate-100 text-slate-500 cursor-not-allowed font-mono text-sm font-semibold tracking-wide"
                             />
                             {!editData && (
                                 <span className="text-xs text-emerald-600 mt-1 flex items-center gap-1">
-                                    <FaCheckCircle className="shrink-0" /> Kode akan di-generate oleh server setelah disimpan.
+                                    <FaCheckCircle className="shrink-0" /> Kode PRD-XXXX digenerate otomatis.
                                 </span>
                             )}
                         </div>
 
+                        {/* Barcode Kemasan Pabrik */}
+                        <div>
+                            <label className="block font-medium text-slate-700 mb-1 flex items-center justify-between">
+                                <span>Barcode Pabrik (Kemasan)</span>
+                                <span className="text-[11px] text-slate-400 font-normal">Opsional</span>
+                            </label>
+                            <div className="relative">
+                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                    <FaQrcode />
+                                </div>
+                                <input
+                                    type="text"
+                                    name="barcode"
+                                    value={formData.barcode}
+                                    onChange={handleChange}
+                                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 font-mono text-sm"
+                                    placeholder="Scan barcode kemasan fisik..."
+                                    autoComplete="off"
+                                />
+                            </div>
+                            <span className="text-[11px] text-slate-400 mt-1 block">
+                                Scan langsung dengan alat scanner barcode.
+                            </span>
+                        </div>
+
+                        {/* Nama / Deskripsi Produk */}
                         <div className="sm:col-span-2">
                             <label className="block font-medium text-slate-700 mb-1">Nama / Deskripsi Produk *</label>
                             <input
@@ -118,10 +148,11 @@ export default function ModalFormProduk({ isOpen, onClose, onSuccess, editData }
                                 onChange={handleChange}
                                 required
                                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
-                                placeholder="Contoh: Buku Tulis Sinar Dunia 38 Lembar"
+                                placeholder="Contoh: Susu Ultra Milk Cokelat 200ml"
                             />
                         </div>
 
+                        {/* Harga Beli */}
                         <div>
                             <label className="block font-medium text-slate-700 mb-1">Harga Beli (Modal) *</label>
                             <div className="relative">
@@ -138,6 +169,7 @@ export default function ModalFormProduk({ isOpen, onClose, onSuccess, editData }
                             </div>
                         </div>
 
+                        {/* Harga Jual */}
                         <div>
                             <label className="block font-medium text-slate-700 mb-1">Harga Jual *</label>
                             <div className="relative">
@@ -154,6 +186,7 @@ export default function ModalFormProduk({ isOpen, onClose, onSuccess, editData }
                             </div>
                         </div>
 
+                        {/* Stok Awal */}
                         <div>
                             <label className="block font-medium text-slate-700 mb-1">Stok Awal *</label>
                             <input

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { FaPlus, FaEdit, FaTrash, FaBoxOpen, FaSearch, FaWordpress, FaFileUpload, FaFileExcel, FaTimes, FaSpinner } from 'react-icons/fa';
+import { FaPlus, FaEdit, FaTrash, FaBoxOpen, FaSearch, FaWordpress, FaFileUpload, FaFileExcel, FaTimes, FaSpinner, FaBarcode } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import api from '../services/api';
 import { formatRupiah } from '../utils/format';
@@ -91,14 +91,14 @@ export default function DataProduk() {
 
 
     // Fitur download dari excel
-
     const handleDownloadTemplate = () => {
         const templateData = [
             {
-                deskripsi: 'Mie goreng',
-                harga_beli: 1500,
-                harga_jual: 2000,
-                stok: 10
+                deskripsi: 'Mie Instan Goreng',
+                barcode: '8998866200225',
+                harga_beli: 2500,
+                harga_jual: 3500,
+                stok: 24
             }
         ];
         const sheet = XLSX.utils.json_to_sheet(templateData);
@@ -112,6 +112,7 @@ export default function DataProduk() {
         const file = fileInputRef.current?.files[0];
         if (!file) {
             toast.warning('Pilih file Excel terlebih dahulu')
+            return;
         }
 
         setIsImporting(true);
@@ -127,6 +128,7 @@ export default function DataProduk() {
                 // mapping format kolom
                 const formattedData = jsonData.map(row => ({
                     deskripsi: row['deskripsi'],
+                    barcode: row['barcode'] ? String(row['barcode']).trim() : null,
                     harga_beli: row['harga_beli'],
                     harga_jual: row['harga_jual'],
                     stok: row['stok']
@@ -135,13 +137,13 @@ export default function DataProduk() {
                 const response = await api.post('/admin/produk/import-json', { data: formattedData })
 
                 if (response.data.status) {
-                    toast.success(response.data.message || 'Berhasi mengimpor data')
+                    toast.success(response.data.message || 'Berhasil mengimpor data')
                     setIsImportModalOpen(false)
                     fetchProduks(1)
                 }
             } catch (error) {
                 console.error(error)
-                toast.error('Gagal memproses file Excel. Pastikan format kolom sesuai dengan template ');
+                toast.error('Gagal memproses file Excel. Pastikan format kolom sesuai dengan template');
             } finally {
                 setIsImporting(false);
             }
@@ -219,8 +221,8 @@ export default function DataProduk() {
                     <form onSubmit={handleSearch} className="flex gap-2 w-full sm:w-auto">
                         <input
                             type="text"
-                            placeholder="Cari kode / deskripsi"
-                            className="w-full sm:w-64 border border-slate-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                            placeholder="Cari kode / barcode / nama..."
+                            className="w-full sm:w-72 border border-slate-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
                             value={keyword}
                             onChange={(e) => setKeyword(e.target.value)}
                         />
@@ -255,7 +257,7 @@ export default function DataProduk() {
                 <table className="w-full text-sm text-left text-slate-600">
                     <thead className="text-xs text-slate-700 uppercase bg-slate-50 border-b border-slate-200">
                         <tr>
-                            <th className="px-6 py-4">Kode / Barcode</th>
+                            <th className="px-6 py-4">Kode & Barcode</th>
                             <th className="px-6 py-4">Nama Produk</th>
                             <th className="px-6 py-4 text-right">Harga Beli</th>
                             <th className="px-6 py-4 text-right">Harga Jual</th>
@@ -275,7 +277,20 @@ export default function DataProduk() {
                         ) : (
                             produks.map((produk) => (
                                 <tr key={produk.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                                    <td className="px-6 py-4 font-mono font-medium text-slate-800">{produk.kode}</td>
+                                    <td className="px-6 py-4">
+                                        <div className="font-mono font-bold text-slate-800 text-xs">
+                                            {produk.kode}
+                                        </div>
+                                        {produk.barcode ? (
+                                            <div className="font-mono text-[11px] text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 inline-flex items-center gap-1 mt-1">
+                                                <FaBarcode className="text-[10px]" /> {produk.barcode}
+                                            </div>
+                                        ) : (
+                                            <span className="block text-[11px] text-slate-400 mt-0.5 italic">
+                                                -
+                                            </span>
+                                        )}
+                                    </td>
                                     <td className="px-6 py-4 font-medium">{produk.deskripsi}</td>
                                     <td className="px-6 py-4 text-right text-slate-500">{formatRupiah(produk.harga_beli)}</td>
                                     <td className="px-6 py-4 text-right font-bold text-emerald-700">{formatRupiah(produk.harga_jual)}</td>

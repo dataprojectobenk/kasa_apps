@@ -110,7 +110,7 @@ export default function CetakKartuSantri() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 
                 {/* Widget 1: Kartu Siap Cetak (Highlight) */}
-                <div className="bg-gradient-to-br from-emerald-600 to-teal-700 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between">
+                <div className="bg-linear-to-br from-emerald-600 to-teal-700 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between">
                     <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-emerald-100">
                             Kartu Terpilih Siap Cetak
@@ -208,7 +208,7 @@ export default function CetakKartuSantri() {
                     <div className="flex flex-col sm:flex-row gap-3 flex-1 items-stretch sm:items-end">
                         {/* Selector Filter Kelas */}
                         <div className="w-full sm:w-48">
-                            <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1.5">
+                            <label className="block text-xs font-semibold text-slate-600 mb-1 items-center gap-1.5">
                                 <FaFilter className="text-[10px] text-slate-400" /> Tingkat Kelas
                             </label>
                             <select
@@ -283,7 +283,7 @@ export default function CetakKartuSantri() {
                 </div>
 
                 {/* Tabel Data Santri */}
-                <div className="overflow-x-auto max-h-[560px]">
+                <div className="overflow-x-auto max-h-140">
                     <table className="w-full text-sm text-left text-slate-600 relative">
                         <thead className="text-xs uppercase bg-slate-100 text-slate-700 sticky top-0 z-10 border-b border-slate-200">
                             <tr>
@@ -492,9 +492,9 @@ export default function CetakKartuSantri() {
 
                         {/* Mockup Kartu 85.6mm x 54mm */}
                         <div className="flex justify-center p-3 bg-slate-100 rounded-xl">
-                            <div className="w-[320px] h-[202px] bg-white rounded-xl shadow-md border border-slate-300 flex flex-col overflow-hidden relative select-none">
+                            <div className="w-[320px] h-50.5 bg-white rounded-xl shadow-md border border-slate-300 flex flex-col overflow-hidden relative select-none">
                                 {/* Header Kartu */}
-                                <div className="bg-gradient-to-r from-emerald-800 to-teal-800 text-white text-center py-2 px-3 border-b-2 border-emerald-400">
+                                <div className="bg-linear-to-r from-emerald-800 to-teal-800 text-white text-center py-2 px-3 border-b-2 border-emerald-400">
                                     <h4 className="text-[11px] font-black tracking-widest uppercase text-emerald-200">
                                         Kantin Pesantren
                                     </h4>

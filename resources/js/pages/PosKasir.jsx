@@ -354,7 +354,14 @@ export default function PosKasir() {
                                 <tbody>
                                     {searchResults.map((item) => (
                                         <tr key={item.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                                            <td className="px-4 py-3 font-mono text-xs">{item.kode}</td>
+                                            <td className="px-4 py-3 font-mono text-xs">
+                                                <div className="font-semibold text-slate-800">{item.kode}</div>
+                                                {item.barcode && (
+                                                    <div className="text-[10px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 w-fit mt-0.5">
+                                                        {item.barcode}
+                                                    </div>
+                                                )}
+                                            </td>
                                             <td className="px-4 py-3 font-medium">{item.deskripsi}</td>
                                             <td className="px-4 py-3 text-right text-emerald-600 font-semibold">
                                                 {formatRupiah(item.harga_jual)}
@@ -394,7 +401,7 @@ export default function PosKasir() {
                             value={inputProduk}
                             onChange={(e) => setInputProduk(e.target.value)}
                             onKeyDown={handleScanProduk}
-                            placeholder="Scan Barcode Barang [Enter]"
+                            placeholder="Scan Barcode Pabrik / Kode Barang [Enter]"
                             className="w-full pl-12 pr-4 py-3 bg-white border border-slate-300 rounded-lg text-lg focus:ring-2 focus:ring-emerald-500 font-medium"
                         />
                     </div>
