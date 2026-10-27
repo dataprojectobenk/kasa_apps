@@ -40,7 +40,8 @@ api.interceptors.response.use(
                 if (!isRedirecting && !window.location.pathname.includes('/login')) {
                     isRedirecting = true;
                     sessionStorage.setItem('auth_message', 'Sesi login Anda telah berakhir atau token sudah tidak valid. Silakan masuk kembali.');
-                    window.location.href = '/login';
+                    const url = import.meta.env.APP_URL
+                    window.location.href = `${url}/login`;
                 }
             }
         }
