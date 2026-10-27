@@ -29,6 +29,7 @@ import BackupExport from './pages/BackupExport';
 import TarikSaldo from './pages/TarikSaldo';
 import StrukTarikSaldo from './pages/StrukTarikSaldo';
 import PengaturanPin from './pages/PengaturanPin';
+import ProfilSantri from './pages/ProfilSantri';
 
 // Komponen Pembantu untuk Redirect Default Berdasarkan Role
 const RootRedirect = () => {
@@ -77,6 +78,7 @@ export default function Main() {
               <Route path='/keuangan-laporan' element={<LaporanNeracaBulanan />} />
               <Route path='/cetak-kartu' element={<CetakKartuSantri />} />
               <Route path='/ganti-password' element={<FormGantiPassword />} />
+              <Route path='/santri/:id' element={<ProfilSantri />} />
             </Route>
 
             {/* -------------------------------------------------------------

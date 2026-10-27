@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { 
     FaPlus, FaEdit, FaTrash, FaWallet, FaSearch, 
     FaFileUpload, FaFileExcel, FaSpinner, FaTimes, 
-    FaUniversity, FaUsers, FaMoneyBillWave 
+    FaUniversity, FaUsers, FaMoneyBillWave, FaHistory 
 } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import api from '../services/api';
@@ -485,7 +485,14 @@ export default function DataSantri() {
                                             <div className="text-xs text-slate-400">{santri.rfid_tag || 'Belum ada RFID'}</div>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <div className="font-medium text-slate-800">{santri.nama}</div>
+                                            <button
+                                                type="button"
+                                                onClick={() => navigate(`/santri/${santri.id}`)}
+                                                className="font-medium text-slate-800 hover:text-emerald-600 hover:underline text-left cursor-pointer transition flex items-center gap-1.5 group"
+                                                title="Lihat Profil & Riwayat Mutasi Lengkap"
+                                            >
+                                                <span className="group-hover:text-emerald-600">{santri.nama}</span>
+                                            </button>
                                             <div className="text-xs text-slate-500">Kelas: {santri.tingkat_kelas || '-'}</div>
                                         </td>
                                         <td className="px-6 py-4 text-right font-semibold text-emerald-600">
@@ -495,7 +502,10 @@ export default function DataSantri() {
                                             {formatRupiah(santri.limit_trx)}
                                         </td>
                                         <td className="px-6 py-4">
-                                            <div className="flex justify-center gap-2">
+                                            <div className="flex justify-center gap-1.5">
+                                                <button className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Lihat Profil & Riwayat Mutasi" onClick={() => navigate(`/santri/${santri.id}`)}>
+                                                    <FaHistory />
+                                                </button>
                                                 <button className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Top Up Saldo" onClick={() => handleOpenTopUp(santri)}>
                                                     <FaWallet />
                                                 </button>

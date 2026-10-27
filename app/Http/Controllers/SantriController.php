@@ -94,11 +94,194 @@ class SantriController extends Controller
     }
 
     /**
-     * Display the specified resource.
+     * Display the specified resource (Profil Santri & Mutasi Transaksi Lengkap).
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        //
+        $santri = Santri::find($id);
+
+        if (!$santri) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Data santri tidak ditemukan.'
+            ], 404);
+        }
+
+        $santri = $this->attachLimitInfo($santri);
+
+        // Ringkasan Finansial Akumulatif
+        $totalBelanja = (float) Transaksi::where('santri_id', $santri->id)
+            ->where('status', 'PAID')
+            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
+            ->sum('total');
+
+        $totalTarikTunai = (float) Transaksi::where('santri_id', $santri->id)
+            ->where('status', 'PAID')
+            ->where('jenis_transaksi', 'TARIK_TUNAI')
+            ->sum('total');
+
+        $totalTopup = (float) TopupHistory::where('santri_id', $santri->id)
+            ->where('status', 'Berhasil')
+            ->sum('nominal');
+
+        $belanjaBulanIni = (float) Transaksi::where('santri_id', $santri->id)
+            ->where('status', 'PAID')
+            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
+            ->whereMonth('tanggal', Carbon::now()->month)
+            ->whereYear('tanggal', Carbon::now()->year)
+            ->sum('total');
+
+        // Query Transaksi (Belanja Kantin & Tarik Tunai)
+        $transaksiQuery = Transaksi::with([
+            'pengguna:id,nama',
+            'detail.produk:id,kode,barcode,deskripsi'
+        ])
+            ->where('santri_id', $santri->id);
+
+        // Query Top Up History
+        $topupQuery = TopupHistory::with(['pengguna:id,nama'])
+            ->where('santri_id', $santri->id);
+
+        // Filter Rentang Tanggal
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $transaksiQuery->whereBetween('tanggal', [
+                $request->start_date . ' 00:00:00',
+                $request->end_date . ' 23:59:59'
+            ]);
+            $topupQuery->whereBetween('tanggal', [
+                $request->start_date . ' 00:00:00',
+                $request->end_date . ' 23:59:59'
+            ]);
+        } elseif ($request->filled('bulan') && $request->filled('tahun')) {
+            $transaksiQuery->whereMonth('tanggal', $request->bulan)->whereYear('tanggal', $request->tahun);
+            $topupQuery->whereMonth('tanggal', $request->bulan)->whereYear('tanggal', $request->tahun);
+        }
+
+        // Filter Kategori Jenis Mutasi
+        $jenisFilter = strtolower($request->input('jenis', 'semua'));
+        $includeBelanja = in_array($jenisFilter, ['semua', 'belanja']);
+        $includeTarik = in_array($jenisFilter, ['semua', 'tarik_tunai', 'tarik']);
+        $includeTopup = in_array($jenisFilter, ['semua', 'topup']);
+
+        if (!$includeBelanja && !$includeTarik) {
+            $transaksiQuery->whereRaw('1 = 0');
+        } elseif ($includeBelanja && !$includeTarik) {
+            $transaksiQuery->where('jenis_transaksi', '!=', 'TARIK_TUNAI');
+        } elseif (!$includeBelanja && $includeTarik) {
+            $transaksiQuery->where('jenis_transaksi', 'TARIK_TUNAI');
+        }
+
+        if (!$includeTopup) {
+            $topupQuery->whereRaw('1 = 0');
+        }
+
+        // Filter Kata Kunci Pencarian
+        if ($request->filled('cari')) {
+            $cari = trim($request->cari);
+            $transaksiQuery->where(function ($q) use ($cari) {
+                $q->where('kode_trx', 'like', "%{$cari}%")
+                    ->orWhere('keterangan_insidental', 'like', "%{$cari}%")
+                    ->orWhereHas('detail.produk', function ($qp) use ($cari) {
+                        $qp->where('deskripsi', 'like', "%{$cari}%")
+                            ->orWhere('kode', 'like', "%{$cari}%")
+                            ->orWhere('barcode', 'like', "%{$cari}%");
+                    });
+            });
+            $topupQuery->where(function ($q) use ($cari) {
+                $q->where('id', 'like', "%{$cari}%");
+            });
+        }
+
+        // Format Transaksi Belanja & Tarik Tunai
+        $transaksis = $transaksiQuery->get()->map(function ($item) {
+            $isTarik = $item->jenis_transaksi === 'TARIK_TUNAI';
+            $produkNames = $item->detail->map(fn ($d) => $d->produk ? "{$d->produk->deskripsi} (x{$d->jumlah})" : null)->filter()->implode(', ');
+            $keterangan = $isTarik 
+                ? ($item->keterangan_insidental ?? 'Penarikan Uang Saku')
+                : ($item->is_insidental ? ($item->keterangan_insidental ?? 'Belanja Manual') : ($produkNames ?: 'Belanja Kantin'));
+
+            return [
+                'id' => $item->id,
+                'kode_trx' => $item->kode_trx,
+                'tanggal' => $item->tanggal ? Carbon::parse($item->tanggal)->toIso8601String() : $item->created_at->toIso8601String(),
+                'jenis_kategori' => $isTarik ? 'tarik_tunai' : 'belanja',
+                'label_kategori' => $isTarik ? 'Tarik Saldo' : 'Belanja Kantin',
+                'arus' => 'keluar',
+                'nominal' => (float) $item->total,
+                'saldo_akhir' => (float) $item->saldo_akhir,
+                'status' => $item->status,
+                'keterangan' => $keterangan,
+                'petugas' => $item->pengguna?->nama ?? 'Kasir',
+                'detail_items' => $item->detail->map(fn ($d) => [
+                    'produk_id' => $d->produk_id,
+                    'kode' => $d->produk?->kode,
+                    'barcode' => $d->produk?->barcode,
+                    'nama' => $d->produk?->deskripsi ?? 'Produk',
+                    'jumlah' => $d->jumlah,
+                    'harga_satuan' => (float) $d->harga_jual,
+                    'subtotal' => (float) ($d->harga_jual * $d->jumlah),
+                ]),
+                'raw_type' => 'transaksi',
+            ];
+        });
+
+        // Format Top Up
+        $topups = $topupQuery->get()->map(function ($item) {
+            return [
+                'id' => $item->id,
+                'kode_trx' => 'TU-' . str_pad($item->id, 5, '0', STR_PAD_LEFT),
+                'tanggal' => $item->tanggal ? Carbon::parse($item->tanggal)->toIso8601String() : $item->created_at->toIso8601String(),
+                'jenis_kategori' => 'topup',
+                'label_kategori' => 'Top Up Saldo',
+                'arus' => 'masuk',
+                'nominal' => (float) $item->nominal,
+                'saldo_akhir' => null,
+                'status' => $item->status,
+                'keterangan' => 'Top Up Saldo Tunai',
+                'petugas' => $item->pengguna?->nama ?? 'Admin',
+                'detail_items' => [],
+                'raw_type' => 'topup',
+            ];
+        });
+
+        // Gabungkan dan Urutkan Berdasarkan Tanggal Terbaru
+        $mutasiAll = $transaksis->concat($topups)->sortByDesc('tanggal')->values();
+
+        // Pagination
+        $perPage = $request->input('per_page', 20);
+        $totalMutasi = $mutasiAll->count();
+
+        if ($perPage === 'all') {
+            $mutasiPaginated = $mutasiAll;
+            $currentPage = 1;
+            $lastPage = 1;
+        } else {
+            $perPage = max(1, (int) $perPage);
+            $currentPage = max(1, (int) $request->input('page', 1));
+            $mutasiPaginated = $mutasiAll->slice(($currentPage - 1) * $perPage, $perPage)->values();
+            $lastPage = (int) (ceil($totalMutasi / $perPage) ?: 1);
+        }
+
+        return response()->json([
+            'status' => true,
+            'data' => [
+                'santri' => $santri,
+                'statistik' => [
+                    'total_belanja' => $totalBelanja,
+                    'total_tarik_tunai' => $totalTarikTunai,
+                    'total_topup' => $totalTopup,
+                    'belanja_bulan_ini' => $belanjaBulanIni,
+                    'total_mutasi' => $totalMutasi,
+                ],
+                'mutasi' => [
+                    'data' => $mutasiPaginated,
+                    'current_page' => $currentPage,
+                    'last_page' => $lastPage,
+                    'per_page' => $perPage,
+                    'total' => $totalMutasi,
+                ]
+            ]
+        ]);
     }
 
     /**
