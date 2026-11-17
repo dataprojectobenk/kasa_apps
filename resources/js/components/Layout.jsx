@@ -6,6 +6,7 @@ import {
     FaCashRegister,
     FaUsers,
     FaBox,
+    FaBoxes,
     FaShoppingCart,
     FaChartBar,
     FaSignOutAlt,
@@ -47,6 +48,7 @@ export default function Layout() {
             groupTitle: 'Laporan',
             items: [
                 { title: 'Laporan Transaksi', path: '/laporan', icon: <FaChartBar />, role: ['m', 'k'] },
+                { title: 'Stok Terjual', path: '/laporan-stok-terjual', icon: <FaBoxes />, role: ['m', 'k'] },
                 { title: 'Laporan TopUp', path: '/topup-laporan', icon: <FaChartDiagram />, role: ['m', 'k'] },
                 { title: 'Laporan Keuangan', path: '/keuangan-laporan', icon: <FaChartLine />, role: ['m', 'k'] },
             ]

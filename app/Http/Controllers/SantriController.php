@@ -467,11 +467,7 @@ class SantriController extends Controller
      */
     private function attachLimitInfo(Santri $santri): Santri
     {
-        $belanjaHariIni = (float) Transaksi::where('santri_id', $santri->id)
-            ->whereDate('tanggal', Carbon::today())
-            ->where('status', 'PAID')
-            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
-            ->sum('total');
+        $belanjaHariIni = $santri->hitungBelanjaKenaLimitHariIni();
 
         $limitHarian = (float) ($santri->limit_trx ?? 20000);
         $sisaLimit = max(0, $limitHarian - $belanjaHariIni);

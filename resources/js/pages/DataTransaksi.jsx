@@ -1,14 +1,16 @@
 import { useState, useEffect } from 'react';
-import { FaSearch, FaFilter, FaUndo, FaReceipt, FaEye } from 'react-icons/fa';
+import { FaSearch, FaFilter, FaUndo, FaReceipt, FaEye, FaFileExcel } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import api from '../services/api';
 import { formatRupiah } from '../utils/format';
 import ModalDetailTransaksi from '../components/laporan/ModalDetailTransaksi';
+import * as XLSX from 'xlsx';
 
 export default function DataTransaksi() {
 
     const [isModalDetailOpen, setIsModalDetailOpen] = useState(false);
     const [selectedTransaksiId, setSelectedTransaksiId] = useState(null);
+    const [isExporting, setIsExporting] = useState(false);
 
     const handleOpenDetail = (id) => {
         setSelectedTransaksiId(id);
@@ -78,6 +80,48 @@ export default function DataTransaksi() {
         }
     };
 
+    const handleExportExcel = async () => {
+        setIsExporting(true);
+        const toastId = toast.loading('Menyiapkan file Excel rincian transaksi...');
+        try {
+            const res = await api.get('/admin/backup/export', {
+                params: {
+                    type: 'transaksi',
+                    search: filters.search,
+                    tanggal_awal: filters.tanggal_awal,
+                    tanggal_akhir: filters.tanggal_akhir
+                }
+            });
+
+            if (!res.data.status) throw new Error('Gagal mengambil data.');
+
+            const data = res.data.data;
+            const workbook = XLSX.utils.book_new();
+
+            if (data.transaksi && data.transaksi.length > 0) {
+                const wsTrx = XLSX.utils.json_to_sheet(data.transaksi);
+                wsTrx['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 15 }, { wch: 25 }, { wch: 18 }, { wch: 40 }, { wch: 18 }, { wch: 20 }, { wch: 10 }, { wch: 15 }];
+                XLSX.utils.book_append_sheet(workbook, wsTrx, 'Ringkasan Transaksi');
+            }
+
+            if (data.transaksi_detail && data.transaksi_detail.length > 0) {
+                const wsDetail = XLSX.utils.json_to_sheet(data.transaksi_detail);
+                wsDetail['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 22 }, { wch: 15 }, { wch: 16 }, { wch: 30 }, { wch: 16 }, { wch: 12 }, { wch: 16 }, { wch: 16 }, { wch: 15 }, { wch: 10 }];
+                XLSX.utils.book_append_sheet(workbook, wsDetail, 'Detail Item Transaksi');
+            }
+
+            const tglKet = filters.tanggal_awal ? `${filters.tanggal_awal}_sd_${filters.tanggal_akhir || 'kini'}` : 'Semua';
+            const filename = `Riwayat_Transaksi_Santri_${tglKet}.xlsx`;
+            XLSX.writeFile(workbook, filename);
+            toast.update(toastId, { render: 'File Excel riwayat transaksi berhasil diunduh.', type: 'success', isLoading: false, autoClose: 3000 });
+        } catch (error) {
+            console.error(error);
+            toast.update(toastId, { render: 'Gagal mengekspor riwayat transaksi.', type: 'error', isLoading: false, autoClose: 3000 });
+        } finally {
+            setIsExporting(false);
+        }
+    };
+
     const totalTampil = transaksi.reduce((acc, curr) => acc + (Number(curr.total) || 0), 0);
 
     return (
@@ -138,6 +182,15 @@ export default function DataTransaksi() {
                     </button>
                     <button type="button" onClick={handleResetFilter} className="flex items-center gap-2 px-4 py-2 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 rounded-lg text-sm font-medium transition-colors">
                         <FaUndo /> Reset
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleExportExcel}
+                        disabled={isExporting}
+                        className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm disabled:opacity-50"
+                        title="Ekspor riwayat transaksi beserta rincian item per baris"
+                    >
+                        <FaFileExcel /> {isExporting ? 'Mengunduh...' : 'Ekspor Excel'}
                     </button>
                 </div>
             </form>

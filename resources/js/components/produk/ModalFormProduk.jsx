@@ -11,6 +11,7 @@ export default function ModalFormProduk({ isOpen, onClose, onSuccess, editData }
         harga_beli: '',
         harga_jual: '',
         stok: '',
+        bebas_limit: false,
     };
 
     const [formData, setFormData] = useState(initialForm);
@@ -27,6 +28,7 @@ export default function ModalFormProduk({ isOpen, onClose, onSuccess, editData }
                     harga_beli: editData.harga_beli || '',
                     harga_jual: editData.harga_jual || '',
                     stok: editData.stok || '',
+                    bebas_limit: Boolean(editData.bebas_limit),
                 });
             } else {
                 setFormData(initialForm);
@@ -198,6 +200,25 @@ export default function ModalFormProduk({ isOpen, onClose, onSuccess, editData }
                                 min="0"
                                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
                             />
+                        </div>
+
+                        {/* Opsi Bebas Limit Jajan Harian */}
+                        <div className="sm:col-span-2 bg-emerald-50/60 border border-emerald-200 rounded-xl p-3.5">
+                            <label className="flex items-start gap-3 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    name="bebas_limit"
+                                    checked={Boolean(formData.bebas_limit)}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, bebas_limit: e.target.checked }))}
+                                    className="mt-0.5 w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
+                                />
+                                <div>
+                                    <span className="font-bold text-slate-800 text-sm">Bebas Limit Jajan Harian (Kitab / Seragam / Obat)</span>
+                                    <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                                        Centang jika produk ini merupakan kebutuhan santri di luar jajan harian. Saat ditransaksikan, produk ini tidak akan memotong kuota jajan santri dan tidak memerlukan otorisasi limit kasir.
+                                    </p>
+                                </div>
+                            </label>
                         </div>
 
                     </div>

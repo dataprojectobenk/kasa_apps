@@ -42,11 +42,16 @@ export default function PosKasir() {
     const tagihanInsidental = isInsidental ? (parseInt(nominalInsidental) || 0) : 0;
     const totalBelanja = cartTotal + tagihanInsidental;
 
+    // Belanja yang terkena limit harian (produk bebas_limit tidak memotong limit jajan harian)
+    const belanjaKenaLimit = cart
+        .filter(item => !item.bebas_limit)
+        .reduce((total, item) => total + (item.harga_jual * item.jumlah), 0) + tagihanInsidental;
+
     // Sisa Kuota Limit Real-Time
     const sisaLimitSaatIni = santri 
         ? (santri.sisa_limit_hari_ini !== undefined ? santri.sisa_limit_hari_ini : Math.max(0, (santri.limit_trx ?? 20000) - (santri.belanja_hari_ini || 0)))
         : 0;
-    const isOverLimit = santri ? totalBelanja > sisaLimitSaatIni : false;
+    const isOverLimit = santri ? belanjaKenaLimit > sisaLimitSaatIni : false;
     const isKurangSaldo = santri ? totalBelanja > santri.saldo : false;
 
     useEffect(() => {
@@ -162,8 +167,8 @@ export default function PosKasir() {
             return toast.error(`Saldo santri tidak mencukupi! Saldo saat ini: ${formatRupiah(santri.saldo)}`);
         }
 
-        if (isOverLimit) {
-            return toast.error(`Total belanja melebihi sisa limit harian santri! Sisa kuota hari ini: ${formatRupiah(sisaLimitSaatIni)}`);
+        if (isOverLimit && !pinOtorisasi.trim()) {
+            return toast.error(`Total belanja melebihi sisa limit harian santri! Masukkan PIN Otorisasi Pengurus.`);
         }
 
         if (isInsidental) {
@@ -183,9 +188,10 @@ export default function PosKasir() {
                     kode: item.kode,
                     jumlah: item.jumlah
                 })) : [],
-                is_insidental: isInsidental,
+                is_insidental: isInsidental || isOverLimit,
                 nominal_insidental: isInsidental ? tagihanInsidental : null, 
-                keterangan_insidental: isInsidental ? keteranganInsidental : null,
+                keterangan_insidental: isInsidental ? keteranganInsidental : (isOverLimit ? 'Disetujui Melebihi Limit (PIN)' : null),
+                pin_otorisasi: isOverLimit ? pinOtorisasi : null,
             };
 
             const response = await api.post('/admin/transaksi', payload);
@@ -436,7 +442,14 @@ export default function PosKasir() {
                                 cart.map((item, index) => (
                                     <tr key={index} className="border-b border-slate-100 hover:bg-slate-50">
                                         <td className="px-4 py-3">
-                                            <div className="font-bold text-slate-800">{item.deskripsi}</div>
+                                            <div className="font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                                                <span>{item.deskripsi}</span>
+                                                {item.bebas_limit ? (
+                                                    <span className="text-[10px] bg-purple-100 text-purple-700 border border-purple-200 px-1.5 py-0.5 rounded font-semibold">
+                                                        Bebas Limit
+                                                    </span>
+                                                ) : null}
+                                            </div>
                                             <div className="text-xs text-slate-400 font-mono">{item.kode}</div>
                                         </td>
                                         <td className="px-4 py-3 text-right font-medium">{formatRupiah(item.harga_jual)}</td>
@@ -619,11 +632,32 @@ export default function PosKasir() {
                         )}
                     </div>
 
-                    {/* Banner Peringatan Overlimit & Saldo Kurang */}
+                    {/* Banner Peringatan Overlimit & Input PIN Otorisasi */}
                     {santri && isOverLimit && (
-                        <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold flex items-center gap-2 animate-pulse">
-                            <FaExclamationTriangle className="text-red-500 shrink-0 text-base" />
-                            <span>MELEBIHI SISA KUOTA JAJAN HARI INI ({formatRupiah(sisaLimitSaatIni)}). TRANSAKSI DITOLAK!</span>
+                        <div className="mb-4 p-3.5 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-900 space-y-2.5 animate-fade-in">
+                            <div className="flex items-start gap-2">
+                                <FaExclamationTriangle className="text-amber-600 shrink-0 text-base mt-0.5" />
+                                <div>
+                                    <span className="font-bold block text-slate-800">BELANJA MELEBIHI LIMIT HARIAN</span>
+                                    <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                                        Total belanja terkena limit: <strong>{formatRupiah(belanjaKenaLimit)}</strong> (Sisa kuota: {formatRupiah(sisaLimitSaatIni)}).
+                                        Masukkan PIN Otorisasi Pengurus (Manager) untuk meloloskan transaksi ini.
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="pt-2 border-t border-amber-200">
+                                <label className="block text-[11px] font-bold text-amber-950 mb-1">
+                                    PIN Otorisasi Pengurus (6 Digit) *
+                                </label>
+                                <input
+                                    type="password"
+                                    maxLength="6"
+                                    placeholder="Ketik 6 Digit PIN Manager..."
+                                    value={pinOtorisasi}
+                                    onChange={(e) => setPinOtorisasi(e.target.value)}
+                                    className="w-full px-3 py-2 text-center text-lg tracking-widest font-mono font-bold bg-white border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-800 shadow-sm"
+                                />
+                            </div>
                         </div>
                     )}
                     {santri && !isOverLimit && isKurangSaldo && (
@@ -635,19 +669,23 @@ export default function PosKasir() {
 
                     <button
                         onClick={handleCheckout}
-                        disabled={loading || !santri || totalBelanja <= 0 || isOverLimit || isKurangSaldo}
+                        disabled={loading || !santri || totalBelanja <= 0 || isKurangSaldo || (isOverLimit && pinOtorisasi.trim().length < 4)}
                         className={`w-full py-4 text-white text-lg font-bold rounded-xl transition-all shadow-lg hover:shadow-xl disabled:shadow-none disabled:bg-slate-300 ${
-                            isOverLimit || isKurangSaldo ? 'bg-red-500 cursor-not-allowed' : 'bg-slate-900 hover:bg-slate-800'
+                            isKurangSaldo
+                                ? 'bg-red-500 cursor-not-allowed'
+                                : isOverLimit
+                                    ? (pinOtorisasi.trim().length >= 4 ? 'bg-amber-600 hover:bg-amber-700' : 'bg-amber-400 cursor-not-allowed')
+                                    : 'bg-slate-900 hover:bg-slate-800'
                         }`}
                     >
                         {loading ? (
                             <span className="flex items-center justify-center gap-2">
                                 <FaSpinner className="animate-spin text-xl" /> MEMPROSES TRANSAKSI...
                             </span>
-                        ) : isOverLimit ? (
-                            'KUOTA BELANJA HABIS / OVERLIMIT'
                         ) : isKurangSaldo ? (
                             'SALDO TIDAK MENCUKUPI'
+                        ) : isOverLimit ? (
+                            pinOtorisasi.trim().length >= 4 ? 'BAYAR DENGAN OTORISASI PIN' : 'MASUKKAN PIN OTORISASI'
                         ) : (
                             'BAYAR SEKARANG'
                         )}

@@ -150,4 +150,76 @@ class LaporanController extends Controller
             'trend_harian' => $dailyTrend
         ]);
     }
+
+    /**
+     * Laporan Kuantitas Stok Barang yang Terjual Harian atau Per Rentang Tanggal.
+     */
+    public function produkTerjual(Request $request)
+    {
+        $today = Carbon::today()->toDateString();
+        $tanggalAwal = $request->input('tanggal_awal', $request->input('tanggal', $today));
+        $tanggalAkhir = $request->input('tanggal_akhir', $tanggalAwal);
+
+        $query = DB::table('detail_transaksis')
+            ->join('transaksis', 'detail_transaksis.transaksi_id', '=', 'transaksis.id')
+            ->join('produks', 'detail_transaksis.produk_id', '=', 'produks.id')
+            ->where('transaksis.status', 'PAID')
+            ->where('transaksis.jenis_transaksi', '!=', 'TARIK_TUNAI')
+            ->whereBetween('transaksis.tanggal', [
+                $tanggalAwal . ' 00:00:00',
+                $tanggalAkhir . ' 23:59:59'
+            ]);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('produks.deskripsi', 'like', "%{$search}%")
+                  ->orWhere('produks.kode', 'like', "%{$search}%")
+                  ->orWhere('produks.barcode', 'like', "%{$search}%");
+            });
+        }
+
+        $items = $query->selectRaw('
+                produks.id,
+                produks.kode,
+                produks.barcode,
+                produks.deskripsi,
+                produks.harga_beli,
+                produks.harga_jual,
+                produks.stok as sisa_stok,
+                CAST(SUM(detail_transaksis.jumlah) AS SIGNED) as total_terjual,
+                CAST(SUM(detail_transaksis.jumlah * detail_transaksis.harga_jual) AS DOUBLE) as total_omset,
+                CAST(SUM(detail_transaksis.jumlah * detail_transaksis.harga_beli) AS DOUBLE) as total_hpp,
+                CAST(SUM(detail_transaksis.jumlah * (detail_transaksis.harga_jual - detail_transaksis.harga_beli)) AS DOUBLE) as laba_kotor
+            ')
+            ->groupBy('produks.id', 'produks.kode', 'produks.barcode', 'produks.deskripsi', 'produks.harga_beli', 'produks.harga_jual', 'produks.stok')
+            ->orderByDesc('total_terjual')
+            ->get();
+
+        // Ringkasan KPI
+        $totalItemTerjual = $items->sum('total_terjual');
+        $totalOmset = $items->sum('total_omset');
+        $totalHpp = $items->sum('total_hpp');
+        $totalLabaKotor = $items->sum('laba_kotor');
+        $marginPersen = $totalOmset > 0 ? round(($totalLabaKotor / $totalOmset) * 100, 2) : 0;
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Laporan stok barang terjual berhasil diambil',
+            'filter' => [
+                'tanggal_awal' => $tanggalAwal,
+                'tanggal_akhir' => $tanggalAkhir,
+                'search' => $request->input('search', ''),
+            ],
+            'ringkasan' => [
+                'total_item_terjual' => (int) $totalItemTerjual,
+                'total_omset' => (float) $totalOmset,
+                'total_hpp' => (float) $totalHpp,
+                'total_laba_kotor' => (float) $totalLabaKotor,
+                'margin_persen' => (float) $marginPersen,
+                'total_jenis_produk' => $items->count(),
+            ],
+            'data' => $items
+        ]);
+    }
 }

@@ -73,11 +73,7 @@ class PosApiController extends Controller
         }
 
         // Kalkulasi limit & status keuangan real-time
-        $belanjaHariIni = (float) Transaksi::where('santri_id', $santri->id)
-            ->whereDate('tanggal', Carbon::today())
-            ->where('status', 'PAID')
-            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
-            ->sum('total');
+        $belanjaHariIni = $santri->hitungBelanjaKenaLimitHariIni();
 
         $limitHarian = (float) ($santri->limit_trx ?? 20000);
         $sisaLimit = max(0, $limitHarian - $belanjaHariIni);
@@ -206,27 +202,26 @@ class PosApiController extends Controller
 
         // B. Cek Limit Belanja Harian Mutlak
         $trxDateCarbon = Carbon::parse($trxDate);
-        $pemakaianHariIni = (float) Transaksi::where('santri_id', $santri->id)
-            ->whereDate('tanggal', $trxDateCarbon)
-            ->where('status', 'PAID')
-            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
-            ->sum('total');
+        $pemakaianHariIni = $santri->hitungBelanjaKenaLimitHariIni($trxDateCarbon);
 
         $limitHarian = (float) ($santri->limit_trx ?? 20000);
         $sisaLimit = max(0, $limitHarian - $pemakaianHariIni);
 
         if ($nominal > $sisaLimit) {
-            return response()->json([
-                'status' => false,
-                'pesan' => 'Transaksi ditolak! Total belanja melebihi sisa limit harian santri. Sisa kuota hari ini: Rp ' . number_format($sisaLimit, 0, ',', '.'),
-                'error_code' => 'OVERLIMIT',
-                'data' => [
-                    'limit_harian' => $limitHarian,
-                    'belanja_hari_ini' => $pemakaianHariIni,
-                    'sisa_limit_hari_ini' => $sisaLimit,
-                    'nominal_diminta' => $nominal,
-                ]
-            ], 400);
+            if (!$request->filled('pin_otorisasi') || !Pengaturan::verifyPin($request->input('pin_otorisasi'))) {
+                return response()->json([
+                    'status' => false,
+                    'pesan' => 'Transaksi ditolak! Total belanja melebihi sisa limit harian santri (Sisa kuota: Rp ' . number_format($sisaLimit, 0, ',', '.') . '). Masukkan PIN Otorisasi yang valid.',
+                    'error_code' => 'OVERLIMIT',
+                    'memerlukan_pin' => true,
+                    'data' => [
+                        'limit_harian' => $limitHarian,
+                        'belanja_hari_ini' => $pemakaianHariIni,
+                        'sisa_limit_hari_ini' => $sisaLimit,
+                        'nominal_diminta' => $nominal,
+                    ]
+                ], 400);
+            }
         }
 
         // Simpan Transaksi Belanja BWA

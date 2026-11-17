@@ -291,7 +291,14 @@ export default function DataProduk() {
                                             </span>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4 font-medium">{produk.deskripsi}</td>
+                                    <td className="px-6 py-4 font-medium">
+                                        <div>{produk.deskripsi}</div>
+                                        {produk.bebas_limit ? (
+                                            <span className="inline-block mt-1 text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 px-1.5 py-0.5 rounded">
+                                                Bebas Limit Jajan
+                                            </span>
+                                        ) : null}
+                                    </td>
                                     <td className="px-6 py-4 text-right text-slate-500">{formatRupiah(produk.harga_beli)}</td>
                                     <td className="px-6 py-4 text-right font-bold text-emerald-700">{formatRupiah(produk.harga_jual)}</td>
                                     <td className="px-6 py-4 text-center">

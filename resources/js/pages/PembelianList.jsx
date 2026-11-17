@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
-import { FaPlus, FaBan, FaClipboardList, FaSearch, FaFilter, FaUndo } from 'react-icons/fa';
+import { FaPlus, FaBan, FaClipboardList, FaSearch, FaFilter, FaUndo, FaFileExcel } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import api from '../services/api';
 import { formatRupiah } from '../utils/format';
 import ModalFormPembelian from '../components/pembelian/ModalFormPembelian';
+import * as XLSX from 'xlsx';
 
 export default function PembelianList() {
     const [pembelians, setPembelians] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [isExporting, setIsExporting] = useState(false);
     const [pagination, setPagination] = useState({
         currentPage: 1,
         lastPage: 1,
@@ -87,6 +89,48 @@ export default function PembelianList() {
         }
     };
 
+    const handleExportExcel = async () => {
+        setIsExporting(true);
+        const toastId = toast.loading('Menyiapkan file Excel rincian pembelian...');
+        try {
+            const res = await api.get('/admin/backup/export', {
+                params: {
+                    type: 'pembelian',
+                    search: filters.search,
+                    tanggal_awal: filters.tanggal_awal,
+                    tanggal_akhir: filters.tanggal_akhir
+                }
+            });
+
+            if (!res.data.status) throw new Error('Gagal mengambil data.');
+
+            const data = res.data.data;
+            const workbook = XLSX.utils.book_new();
+
+            if (data.pembelian && data.pembelian.length > 0) {
+                const wsPb = XLSX.utils.json_to_sheet(data.pembelian);
+                wsPb['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 40 }, { wch: 12 }, { wch: 15 }];
+                XLSX.utils.book_append_sheet(workbook, wsPb, 'Ringkasan Pembelian');
+            }
+
+            if (data.pembelian_detail && data.pembelian_detail.length > 0) {
+                const wsPbDetail = XLSX.utils.json_to_sheet(data.pembelian_detail);
+                wsPbDetail['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 15 }, { wch: 15 }, { wch: 16 }, { wch: 30 }, { wch: 18 }, { wch: 12 }, { wch: 18 }, { wch: 12 }];
+                XLSX.utils.book_append_sheet(workbook, wsPbDetail, 'Detail Item Pembelian');
+            }
+
+            const tglKet = filters.tanggal_awal ? `${filters.tanggal_awal}_sd_${filters.tanggal_akhir || 'kini'}` : 'Semua';
+            const filename = `Riwayat_Pembelian_Supplier_${tglKet}.xlsx`;
+            XLSX.writeFile(workbook, filename);
+            toast.update(toastId, { render: 'File Excel riwayat pembelian berhasil diunduh.', type: 'success', isLoading: false, autoClose: 3000 });
+        } catch (error) {
+            console.error(error);
+            toast.update(toastId, { render: 'Gagal mengekspor riwayat pembelian.', type: 'error', isLoading: false, autoClose: 3000 });
+        } finally {
+            setIsExporting(false);
+        }
+    };
+
     return (
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
             
@@ -151,6 +195,15 @@ export default function PembelianList() {
                     </button>
                     <button type="button" onClick={handleResetFilter} className="flex items-center gap-2 px-4 py-2 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 rounded-lg text-sm font-medium transition-colors">
                         <FaUndo /> Reset
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleExportExcel}
+                        disabled={isExporting}
+                        className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm disabled:opacity-50"
+                        title="Ekspor riwayat pembelian beserta rincian item per baris"
+                    >
+                        <FaFileExcel /> {isExporting ? 'Mengunduh...' : 'Ekspor Excel'}
                     </button>
                 </div>
             </form>

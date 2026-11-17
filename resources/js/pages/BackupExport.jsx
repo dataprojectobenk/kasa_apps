@@ -70,8 +70,14 @@ export default function BackupExport() {
 
                 if (data.transaksi && data.transaksi.length > 0) {
                     const wsTrx = XLSX.utils.json_to_sheet(data.transaksi);
-                    wsTrx['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 15 }, { wch: 30 }, { wch: 18 }, { wch: 20 }, { wch: 25 }, { wch: 10 }, { wch: 15 }];
+                    wsTrx['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 15 }, { wch: 25 }, { wch: 18 }, { wch: 40 }, { wch: 18 }, { wch: 20 }, { wch: 10 }, { wch: 15 }];
                     XLSX.utils.book_append_sheet(workbook, wsTrx, 'Transaksi Belanja');
+                }
+
+                if (data.transaksi_detail && data.transaksi_detail.length > 0) {
+                    const wsTrxDetail = XLSX.utils.json_to_sheet(data.transaksi_detail);
+                    wsTrxDetail['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 22 }, { wch: 15 }, { wch: 16 }, { wch: 30 }, { wch: 16 }, { wch: 12 }, { wch: 16 }, { wch: 16 }, { wch: 15 }, { wch: 10 }];
+                    XLSX.utils.book_append_sheet(workbook, wsTrxDetail, 'Detail Item Transaksi');
                 }
 
                 if (data.topup && data.topup.length > 0) {
@@ -82,14 +88,20 @@ export default function BackupExport() {
 
                 if (data.produk && data.produk.length > 0) {
                     const wsProduk = XLSX.utils.json_to_sheet(data.produk);
-                    wsProduk['!cols'] = [{ wch: 6 }, { wch: 15 }, { wch: 35 }, { wch: 16 }, { wch: 16 }, { wch: 12 }];
+                    wsProduk['!cols'] = [{ wch: 6 }, { wch: 15 }, { wch: 16 }, { wch: 35 }, { wch: 16 }, { wch: 16 }, { wch: 12 }];
                     XLSX.utils.book_append_sheet(workbook, wsProduk, 'Master Produk');
                 }
 
                 if (data.pembelian && data.pembelian.length > 0) {
                     const wsPembelian = XLSX.utils.json_to_sheet(data.pembelian);
-                    wsPembelian['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 15 }];
+                    wsPembelian['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 40 }, { wch: 12 }, { wch: 15 }];
                     XLSX.utils.book_append_sheet(workbook, wsPembelian, 'Pembelian Supplier');
+                }
+
+                if (data.pembelian_detail && data.pembelian_detail.length > 0) {
+                    const wsPbDetail = XLSX.utils.json_to_sheet(data.pembelian_detail);
+                    wsPbDetail['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 15 }, { wch: 15 }, { wch: 16 }, { wch: 30 }, { wch: 18 }, { wch: 12 }, { wch: 18 }, { wch: 12 }];
+                    XLSX.utils.book_append_sheet(workbook, wsPbDetail, 'Detail Item Pembelian');
                 }
 
                 const filename = `Backup_POS_Lengkap_${getFileTimestamp()}.xlsx`;
@@ -97,14 +109,39 @@ export default function BackupExport() {
                 toast.update(toastId, { render: 'File backup Excel berhasil diunduh.', type: 'success', isLoading: false, autoClose: 3000 });
 
             } else {
-                const singleData = data[type] || [];
-                if (singleData.length === 0) {
-                    toast.update(toastId, { render: 'Tidak ada data untuk diekspor.', type: 'warning', isLoading: false, autoClose: 3000 });
-                    return;
+                if (type === 'transaksi') {
+                    if (data.transaksi && data.transaksi.length > 0) {
+                        const wsTrx = XLSX.utils.json_to_sheet(data.transaksi);
+                        wsTrx['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 15 }, { wch: 25 }, { wch: 18 }, { wch: 40 }, { wch: 18 }, { wch: 20 }, { wch: 10 }, { wch: 15 }];
+                        XLSX.utils.book_append_sheet(workbook, wsTrx, 'Ringkasan Transaksi');
+                    }
+                    if (data.transaksi_detail && data.transaksi_detail.length > 0) {
+                        const wsTrxDetail = XLSX.utils.json_to_sheet(data.transaksi_detail);
+                        wsTrxDetail['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 22 }, { wch: 15 }, { wch: 16 }, { wch: 30 }, { wch: 16 }, { wch: 12 }, { wch: 16 }, { wch: 16 }, { wch: 15 }, { wch: 10 }];
+                        XLSX.utils.book_append_sheet(workbook, wsTrxDetail, 'Detail Item Transaksi');
+                    }
+                } else if (type === 'pembelian') {
+                    if (data.pembelian && data.pembelian.length > 0) {
+                        const wsPembelian = XLSX.utils.json_to_sheet(data.pembelian);
+                        wsPembelian['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 40 }, { wch: 12 }, { wch: 15 }];
+                        XLSX.utils.book_append_sheet(workbook, wsPembelian, 'Ringkasan Pembelian');
+                    }
+                    if (data.pembelian_detail && data.pembelian_detail.length > 0) {
+                        const wsPbDetail = XLSX.utils.json_to_sheet(data.pembelian_detail);
+                        wsPbDetail['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 18 }, { wch: 15 }, { wch: 15 }, { wch: 16 }, { wch: 30 }, { wch: 18 }, { wch: 12 }, { wch: 18 }, { wch: 12 }];
+                        XLSX.utils.book_append_sheet(workbook, wsPbDetail, 'Detail Item Pembelian');
+                    }
+                } else {
+                    const singleData = data[type] || [];
+                    if (singleData.length === 0) {
+                        toast.update(toastId, { render: 'Tidak ada data untuk diekspor.', type: 'warning', isLoading: false, autoClose: 3000 });
+                        return;
+                    }
+
+                    const ws = XLSX.utils.json_to_sheet(singleData);
+                    XLSX.utils.book_append_sheet(workbook, ws, sheetTitle);
                 }
 
-                const ws = XLSX.utils.json_to_sheet(singleData);
-                XLSX.utils.book_append_sheet(workbook, ws, sheetTitle);
                 const filename = `Export_${sheetTitle.replace(/\s+/g, '_')}_${getFileTimestamp()}.xlsx`;
                 XLSX.writeFile(workbook, filename);
                 toast.update(toastId, { render: `Data ${sheetTitle} berhasil diunduh.`, type: 'success', isLoading: false, autoClose: 3000 });

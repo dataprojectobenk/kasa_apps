@@ -56,11 +56,52 @@ class BackupExportController extends Controller
         }
 
         if ($type === 'transaksi' || $type === 'all') {
-            $transaksis = Transaksi::with(['santri:id,nis,nama', 'pengguna:id,nama'])
-                ->orderBy('id', 'desc')
-                ->get();
+            $queryTrx = Transaksi::with([
+                'santri:id,nis,nama',
+                'pengguna:id,nama',
+                'detail.produk:id,kode,barcode,deskripsi'
+            ])->orderBy('id', 'desc');
 
+            if ($request->filled('tanggal_awal') && $request->filled('tanggal_akhir')) {
+                $queryTrx->whereBetween('tanggal', [
+                    $request->tanggal_awal . ' 00:00:00',
+                    $request->tanggal_akhir . ' 23:59:59'
+                ]);
+            } elseif ($request->filled('tanggal_awal')) {
+                $queryTrx->whereDate('tanggal', '>=', $request->tanggal_awal);
+            } elseif ($request->filled('tanggal_akhir')) {
+                $queryTrx->whereDate('tanggal', '<=', $request->tanggal_akhir);
+            }
+
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $queryTrx->where(function ($q) use ($search) {
+                    $q->where('kode_trx', 'like', "%{$search}%")
+                        ->orWhere('keterangan_insidental', 'like', "%{$search}%")
+                        ->orWhereHas('santri', function ($qs) use ($search) {
+                            $qs->where('nama', 'like', "%{$search}%")
+                                ->orWhere('nis', 'like', "%{$search}%");
+                        });
+                });
+            }
+
+            $transaksis = $queryTrx->get();
+
+            // 1. Ringkasan Nota Transaksi
             $result['transaksi'] = $transaksis->map(function ($t, $idx) {
+                // Rangkum item menjadi string
+                $itemSummaries = [];
+                if ($t->detail && $t->detail->count() > 0) {
+                    foreach ($t->detail as $d) {
+                        $pName = $d->produk->deskripsi ?? 'Produk';
+                        $itemSummaries[] = "{$pName} ({$d->jumlah}x)";
+                    }
+                }
+                if ($t->is_insidental && $t->keterangan_insidental) {
+                    $itemSummaries[] = "[Manual] {$t->keterangan_insidental}";
+                }
+                $rincianBarang = !empty($itemSummaries) ? implode(', ', $itemSummaries) : 'Belanja Kantin';
+
                 return [
                     'No' => $idx + 1,
                     'Kode Trx' => $t->kode_trx ?? "TRX-{$t->id}",
@@ -68,18 +109,89 @@ class BackupExportController extends Controller
                     'NIS' => $t->santri->nis ?? '-',
                     'Nama Santri' => $t->santri->nama ?? 'Umum',
                     'Total Belanja (Rp)' => (float) $t->total,
+                    'Rincian Barang' => $rincianBarang,
                     'Tipe Transaksi' => $t->is_insidental ? 'Insidental/Darurat' : 'Belanja Reguler',
                     'Keterangan' => $t->keterangan_insidental ?? '-',
                     'Status' => $t->status,
                     'Kasir' => $t->pengguna->nama ?? 'Kasir',
                 ];
             });
+
+            // 2. Rincian Detail Item Terurai Per Baris
+            $detailRows = [];
+            $detailIndex = 1;
+
+            foreach ($transaksis as $t) {
+                $tglFormatted = $t->tanggal ? date('Y-m-d H:i', strtotime($t->tanggal)) : ($t->created_at ? $t->created_at->format('Y-m-d H:i') : '-');
+                $nis = $t->santri->nis ?? '-';
+                $namaSantri = $t->santri->nama ?? 'Umum';
+                $kasir = $t->pengguna->nama ?? 'Kasir';
+                $kodeTrx = $t->kode_trx ?? "TRX-{$t->id}";
+
+                if ($t->detail && $t->detail->count() > 0) {
+                    foreach ($t->detail as $d) {
+                        $subtotal = ($d->harga_jual ?? 0) * ($d->jumlah ?? 1);
+                        $detailRows[] = [
+                            'No' => $detailIndex++,
+                            'Kode Trx' => $kodeTrx,
+                            'Tanggal' => $tglFormatted,
+                            'NIS' => $nis,
+                            'Nama Santri' => $namaSantri,
+                            'Kode Produk' => $d->produk->kode ?? '-',
+                            'Barcode Pabrik' => $d->produk->barcode ?? '-',
+                            'Nama Produk' => $d->produk->deskripsi ?? 'Barang',
+                            'Harga Satuan (Rp)' => (float) ($d->harga_jual ?? 0),
+                            'Jumlah (Qty)' => (int) ($d->jumlah ?? 1),
+                            'Subtotal (Rp)' => (float) $subtotal,
+                            'Total Nota (Rp)' => (float) $t->total,
+                            'Kasir' => $kasir,
+                            'Status' => $t->status,
+                        ];
+                    }
+                }
+
+                // Jika ada porsi belanja manual non-katalog / insidental
+                if ($t->is_insidental && $t->keterangan_insidental) {
+                    // Cek jika tidak ada produk detail sama sekali atau ada sisa belanja manual
+                    $detailProdukTotal = $t->detail ? $t->detail->sum(fn ($item) => ($item->harga_jual ?? 0) * ($item->jumlah ?? 1)) : 0;
+                    $nominalManual = max(0, (float) $t->total - $detailProdukTotal);
+
+                    if ($nominalManual > 0 || !$t->detail || $t->detail->count() === 0) {
+                        $detailRows[] = [
+                            'No' => $detailIndex++,
+                            'Kode Trx' => $kodeTrx,
+                            'Tanggal' => $tglFormatted,
+                            'NIS' => $nis,
+                            'Nama Santri' => $namaSantri,
+                            'Kode Produk' => 'NON-KATALOG',
+                            'Barcode Pabrik' => '-',
+                            'Nama Produk' => '[Manual] ' . ($t->keterangan_insidental ?? 'Belanja Manual'),
+                            'Harga Satuan (Rp)' => $nominalManual > 0 ? (float) $nominalManual : (float) $t->total,
+                            'Jumlah (Qty)' => 1,
+                            'Subtotal (Rp)' => $nominalManual > 0 ? (float) $nominalManual : (float) $t->total,
+                            'Total Nota (Rp)' => (float) $t->total,
+                            'Kasir' => $kasir,
+                            'Status' => $t->status,
+                        ];
+                    }
+                }
+            }
+
+            $result['transaksi_detail'] = $detailRows;
         }
 
         if ($type === 'topup' || $type === 'all') {
-            $topups = TopupHistory::with(['santri:id,nis,nama', 'pengguna:id,nama'])
-                ->orderBy('id', 'desc')
-                ->get();
+            $queryTopup = TopupHistory::with(['santri:id,nis,nama', 'pengguna:id,nama'])
+                ->orderBy('id', 'desc');
+
+            if ($request->filled('tanggal_awal') && $request->filled('tanggal_akhir')) {
+                $queryTopup->whereBetween('tanggal', [
+                    $request->tanggal_awal . ' 00:00:00',
+                    $request->tanggal_akhir . ' 23:59:59'
+                ]);
+            }
+
+            $topups = $queryTopup->get();
 
             $result['topup'] = $topups->map(function ($tp, $idx) {
                 return [
@@ -101,6 +213,7 @@ class BackupExportController extends Controller
                 return [
                     'No' => $idx + 1,
                     'Kode Produk' => $p->kode ?? '-',
+                    'Barcode Pabrik' => $p->barcode ?? '-',
                     'Nama / Deskripsi' => $p->deskripsi ?? '-',
                     'Harga Beli (Rp)' => (float) $p->harga_beli,
                     'Harga Jual (Rp)' => (float) $p->harga_jual,
@@ -110,20 +223,96 @@ class BackupExportController extends Controller
         }
 
         if ($type === 'pembelian' || $type === 'all') {
-            $pembelians = Pembelian::with(['pengguna:id,nama'])
-                ->orderBy('id', 'desc')
-                ->get();
+            $queryPembelian = Pembelian::with([
+                'pengguna:id,nama',
+                'detail.produk:id,kode,barcode,deskripsi'
+            ])->orderBy('id', 'desc');
 
+            if ($request->filled('tanggal_awal') && $request->filled('tanggal_akhir')) {
+                $queryPembelian->whereBetween('tanggal', [
+                    $request->tanggal_awal . ' 00:00:00',
+                    $request->tanggal_akhir . ' 23:59:59'
+                ]);
+            } elseif ($request->filled('tanggal_awal')) {
+                $queryPembelian->whereDate('tanggal', '>=', $request->tanggal_awal);
+            } elseif ($request->filled('tanggal_akhir')) {
+                $queryPembelian->whereDate('tanggal', '<=', $request->tanggal_akhir);
+            }
+
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $queryPembelian->where('kode_trx', 'like', "%{$search}%");
+            }
+
+            $pembelians = $queryPembelian->get();
+
+            // 1. Ringkasan Pembelian
             $result['pembelian'] = $pembelians->map(function ($pm, $idx) {
+                $itemSummaries = [];
+                if ($pm->detail && $pm->detail->count() > 0) {
+                    foreach ($pm->detail as $d) {
+                        $pName = $d->produk->deskripsi ?? 'Barang';
+                        $itemSummaries[] = "{$pName} ({$d->jumlah}x)";
+                    }
+                }
+                $rincianBarang = !empty($itemSummaries) ? implode(', ', $itemSummaries) : '-';
+
                 return [
                     'No' => $idx + 1,
                     'Kode Trx' => $pm->kode_trx ?? "PB-{$pm->id}",
                     'Tanggal' => $pm->tanggal ? date('Y-m-d H:i', strtotime($pm->tanggal)) : ($pm->created_at ? $pm->created_at->format('Y-m-d H:i') : '-'),
                     'Total Pembelian (Rp)' => (float) $pm->total,
+                    'Rincian Barang' => $rincianBarang,
                     'Status' => $pm->status,
                     'Petugas' => $pm->pengguna->nama ?? 'Admin',
                 ];
             });
+
+            // 2. Rincian Detail Item Pembelian Terurai Per Baris
+            $pembelianDetails = [];
+            $pbIndex = 1;
+
+            foreach ($pembelians as $pm) {
+                $tglFormatted = $pm->tanggal ? date('Y-m-d H:i', strtotime($pm->tanggal)) : ($pm->created_at ? $pm->created_at->format('Y-m-d H:i') : '-');
+                $kodeTrx = $pm->kode_trx ?? "PB-{$pm->id}";
+                $petugas = $pm->pengguna->nama ?? 'Admin';
+
+                if ($pm->detail && $pm->detail->count() > 0) {
+                    foreach ($pm->detail as $d) {
+                        $pembelianDetails[] = [
+                            'No' => $pbIndex++,
+                            'Kode Pembelian' => $kodeTrx,
+                            'Tanggal' => $tglFormatted,
+                            'Petugas' => $petugas,
+                            'Kode Produk' => $d->produk->kode ?? '-',
+                            'Barcode Pabrik' => $d->produk->barcode ?? '-',
+                            'Nama Produk' => $d->produk->deskripsi ?? 'Barang Kulakan',
+                            'Harga Beli Satuan (Rp)' => (float) ($d->harga_beli ?? 0),
+                            'Jumlah (Qty)' => (int) ($d->jumlah ?? 1),
+                            'Subtotal (Rp)' => (float) ($d->subtotal ?? (($d->harga_beli ?? 0) * ($d->jumlah ?? 1))),
+                            'Total Pembelian (Rp)' => (float) $pm->total,
+                            'Status' => $pm->status,
+                        ];
+                    }
+                } else {
+                    $pembelianDetails[] = [
+                        'No' => $pbIndex++,
+                        'Kode Pembelian' => $kodeTrx,
+                        'Tanggal' => $tglFormatted,
+                        'Petugas' => $petugas,
+                        'Kode Produk' => '-',
+                        'Barcode Pabrik' => '-',
+                        'Nama Produk' => 'Kulakan Barang',
+                        'Harga Beli Satuan (Rp)' => (float) $pm->total,
+                        'Jumlah (Qty)' => 1,
+                        'Subtotal (Rp)' => (float) $pm->total,
+                        'Total Pembelian (Rp)' => (float) $pm->total,
+                        'Status' => $pm->status,
+                    ];
+                }
+            }
+
+            $result['pembelian_detail'] = $pembelianDetails;
         }
 
         return response()->json([

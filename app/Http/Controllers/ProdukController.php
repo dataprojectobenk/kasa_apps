@@ -32,6 +32,7 @@ class ProdukController extends Controller
             'harga_jual' => 'required|numeric|min:0',
             'barcode' => 'nullable|string|max:64|unique:produks,barcode',
             'stok' => 'nullable|integer|min:0',
+            'bebas_limit' => 'nullable|boolean',
         ], [
             'barcode.unique' => 'Barcode kemasan pabrik ini sudah terdaftar pada produk lain.',
         ]);
@@ -41,7 +42,8 @@ class ProdukController extends Controller
         $request->merge([
             'kode' => CodeGenerator::produkKodeGenerator(4),
             'barcode' => $barcode,
-            'stok' => $request->input('stok', 0)
+            'stok' => $request->input('stok', 0),
+            'bebas_limit' => $request->boolean('bebas_limit'),
         ]);
 
         $produk = Produk::create($request->all());
@@ -56,12 +58,14 @@ class ProdukController extends Controller
             'harga_jual' => 'required|numeric|min:0',
             'barcode' => 'nullable|string|max:64|unique:produks,barcode,' . $produk->id,
             'stok' => 'nullable|integer|min:0',
+            'bebas_limit' => 'nullable|boolean',
         ], [
             'barcode.unique' => 'Barcode kemasan pabrik ini sudah terdaftar pada produk lain.',
         ]);
 
         $data = $request->all();
         $data['barcode'] = $request->filled('barcode') ? trim($request->input('barcode')) : null;
+        $data['bebas_limit'] = $request->boolean('bebas_limit');
 
         $produk->update($data);
         return response()->json(['status' => 'true', 'data' => $produk, 'message' => 'Produk berhasil disimpan'], 200);
