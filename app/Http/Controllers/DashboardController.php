@@ -9,6 +9,7 @@ use App\Models\Transaksi;
 use App\Models\TopupHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
 class DashboardController extends Controller
@@ -45,27 +46,52 @@ class DashboardController extends Controller
         $monthStart = Carbon::now()->startOfMonth();
         $monthEnd = Carbon::now()->endOfMonth();
 
-        // 1. Data Summary (Angka Besar)
-        $totalPenjualan = (float) Transaksi::whereBetween('created_at', [$todayStart, $todayEnd])
+        // 1. Data Transaksi & Penjualan Hari Ini
+        $transaksiHariIni = Transaksi::whereBetween('created_at', [$todayStart, $todayEnd])
             ->where('status', 'PAID')
-            ->sum('total');
+            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI');
 
-        $totalPembelian = (float) Pembelian::whereBetween('tanggal', [$monthStart, $monthEnd])
-            ->where('status', 'completed')
-            ->sum('total');
+        $totalPenjualanHariIni = (float) (clone $transaksiHariIni)->sum('total');
+        $jumlahTransaksiHariIni = (int) (clone $transaksiHariIni)->count();
 
-        $totalTopUp = (float) TopupHistory::whereBetween('tanggal', [$monthStart, $monthEnd])
+        // 2. Estimasi Laba Kotor Hari Ini (dari detail transaksi)
+        $estimasiLabaHariIni = (float) DB::table('detail_transaksis')
+            ->join('transaksis', 'detail_transaksis.transaksi_id', '=', 'transaksis.id')
+            ->where('transaksis.status', 'PAID')
+            ->where('transaksis.jenis_transaksi', '!=', 'TARIK_TUNAI')
+            ->whereBetween('transaksis.created_at', [$todayStart, $todayEnd])
+            ->selectRaw('COALESCE(SUM(detail_transaksis.jumlah * (detail_transaksis.harga_jual - detail_transaksis.harga_beli)), 0) as total_laba')
+            ->value('total_laba');
+
+        // 3. Data Top Up Saldo
+        $totalTopUpBulanIni = (float) TopupHistory::whereBetween('tanggal', [$monthStart, $monthEnd])
             ->where('status', 'Berhasil')
             ->sum('nominal');
 
-        $produkMenipis = Produk::where('stok', '<=', 10)->count();
-        $santriAktif = Santri::count();
+        $totalTopUpHariIni = (float) TopupHistory::whereBetween('tanggal', [$todayStart, $todayEnd])
+            ->where('status', 'Berhasil')
+            ->sum('nominal');
 
-        // 2. Data Grafik (Tren 7 Hari Terakhir: Uang Keluar vs Uang Masuk)
+        // 4. Total Saldo Mengendap Seluruh Santri (Kewajiban Tabungan)
+        $totalSaldoSantriMengendap = (float) Santri::sum('saldo');
+        $jumlahSantriAktif = Santri::count();
+
+        // 5. Data Pengadaan (Pembelian Supplier) Bulan Ini
+        $totalPembelianBulanIni = (float) Pembelian::whereBetween('tanggal', [$monthStart, $monthEnd])
+            ->where('status', 'completed')
+            ->sum('total');
+
+        // 6. Monitoring Stok
+        $jumlahProdukMenipis = Produk::where('stok', '<=', 10)->where('stok', '>', 0)->count();
+        $jumlahProdukHabis = Produk::where('stok', '<=', 0)->count();
+        $totalProdukAktif = Produk::count();
+
+        // 7. Data Grafik (Tren 7 Hari Terakhir: Penjualan vs Top Up)
         $sevenDaysStart = Carbon::today()->subDays(6)->startOfDay();
         $sevenDaysEnd = Carbon::today()->endOfDay();
 
         $dailySales = Transaksi::where('status', 'PAID')
+            ->where('jenis_transaksi', '!=', 'TARIK_TUNAI')
             ->whereBetween('created_at', [$sevenDaysStart, $sevenDaysEnd])
             ->selectRaw('DATE(created_at) as tgl, SUM(total) as total')
             ->groupBy('tgl')
@@ -78,30 +104,81 @@ class DashboardController extends Controller
             ->pluck('total', 'tgl');
 
         $chartData = [];
+        $totalSales7Days = 0;
+        $totalTopUp7Days = 0;
+
         for ($i = 6; $i >= 0; $i--) {
             $date = Carbon::today()->subDays($i);
             $dateString = $date->format('Y-m-d');
             $displayDate = $date->format('d M');
 
+            $salesVal = (float) ($dailySales[$dateString] ?? 0);
+            $topupVal = (float) ($dailyTopUp[$dateString] ?? 0);
+
+            $totalSales7Days += $salesVal;
+            $totalTopUp7Days += $topupVal;
+
             $chartData[] = [
                 'tanggal' => $displayDate,
-                'penjualan' => (float) ($dailySales[$dateString] ?? 0),
-                'topup' => (float) ($dailyTopUp[$dateString] ?? 0),
+                'penjualan' => $salesVal,
+                'topup' => $topupVal,
             ];
         }
+
+        // 8. Top 5 Produk Terlaris Hari Ini
+        $topProdukHariIni = DB::table('detail_transaksis')
+            ->join('transaksis', 'detail_transaksis.transaksi_id', '=', 'transaksis.id')
+            ->join('produks', 'detail_transaksis.produk_id', '=', 'produks.id')
+            ->where('transaksis.status', 'PAID')
+            ->where('transaksis.jenis_transaksi', '!=', 'TARIK_TUNAI')
+            ->whereBetween('transaksis.created_at', [$todayStart, $todayEnd])
+            ->selectRaw('
+                produks.id,
+                produks.kode,
+                produks.deskripsi,
+                CAST(SUM(detail_transaksis.jumlah) AS SIGNED) as total_terjual,
+                CAST(SUM(detail_transaksis.jumlah * detail_transaksis.harga_jual) AS DOUBLE) as total_omset
+            ')
+            ->groupBy('produks.id', 'produks.kode', 'produks.deskripsi')
+            ->orderByDesc('total_terjual')
+            ->limit(5)
+            ->get();
+
+        // 9. 5 Transaksi Kasir Terakhir (Live Feed)
+        $transaksiTerbaru = Transaksi::with(['santri:id,nama,nis', 'pengguna:id,nama'])
+            ->where('status', 'PAID')
+            ->latest('created_at')
+            ->limit(5)
+            ->get(['id', 'kode_trx', 'santri_id', 'pengguna_id', 'total', 'jenis_transaksi', 'created_at']);
+
+        // 10. 5 Produk Stok Kritis (Urgent Restock)
+        $produkStokKritis = Produk::orderBy('stok', 'asc')
+            ->limit(5)
+            ->get(['id', 'kode', 'barcode', 'deskripsi', 'stok', 'harga_jual', 'harga_beli']);
 
         return response()->json([
             'success' => true,
             'role' => 'm',
             'data' => [
                 'summary' => [
-                    'totalPenjualanHariIni' => $totalPenjualan,
-                    'totalPembelianBulanIni' => $totalPembelian,
-                    'totalTopUpBulanIni' => $totalTopUp,
-                    'jumlahProdukMenipis' => $produkMenipis,
-                    'jumlahSantriAktif' => $santriAktif,
+                    'totalPenjualanHariIni' => $totalPenjualanHariIni,
+                    'jumlahTransaksiHariIni' => $jumlahTransaksiHariIni,
+                    'estimasiLabaHariIni' => $estimasiLabaHariIni,
+                    'totalTopUpBulanIni' => $totalTopUpBulanIni,
+                    'totalTopUpHariIni' => $totalTopUpHariIni,
+                    'totalSaldoSantriMengendap' => $totalSaldoSantriMengendap,
+                    'totalPembelianBulanIni' => $totalPembelianBulanIni,
+                    'jumlahProdukMenipis' => $jumlahProdukMenipis,
+                    'jumlahProdukHabis' => $jumlahProdukHabis,
+                    'totalProdukAktif' => $totalProdukAktif,
+                    'jumlahSantriAktif' => $jumlahSantriAktif,
+                    'rataRataSales7Hari' => round($totalSales7Days / 7, 0),
+                    'rataRataTopUp7Hari' => round($totalTopUp7Days / 7, 0),
                 ],
-                'chartData' => $chartData
+                'chartData' => $chartData,
+                'topProduk' => $topProdukHariIni,
+                'transaksiTerbaru' => $transaksiTerbaru,
+                'produkStokKritis' => $produkStokKritis
             ]
         ]);
     }

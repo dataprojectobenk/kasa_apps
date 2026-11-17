@@ -85,7 +85,7 @@ export default function Layout() {
                 </div>
 
                 {/* Menu Links Berdasarkan Kategori */}
-                <nav className="flex-1 overflow-y-auto py-3 space-y-3">
+                <nav className="flex-1 overflow-y-auto py-3 space-y-3 sidebar-scrollbar">
                     {menuGroups.map((group, groupIdx) => {
                         const visibleItems = group.items.filter(item => item.role.includes(user?.role));
                         if (visibleItems.length === 0) return null;
@@ -167,7 +167,7 @@ export default function Layout() {
                 </header>
 
                 {/* === DYNAMIC PAGE CONTENT === */}
-                <main className="flex-1 overflow-x-hidden overflow-y-auto bg-slate-50 p-6">
+                <main className="flex-1 overflow-x-hidden overflow-y-auto bg-slate-50 p-3.5 sm:p-5 lg:p-6 content-scrollbar">
                     {/* Outlet merender komponen halaman sesuai route yang aktif */}
                     <Outlet />
                 </main>

@@ -117,7 +117,7 @@ export default function ModalFormProduk({ isOpen, onClose, onSuccess, editData }
 
                         {/* Barcode Kemasan Pabrik */}
                         <div>
-                            <label className="block font-medium text-slate-700 mb-1 flex items-center justify-between">
+                            <label className="block font-medium text-slate-700 mb-1 items-center justify-between">
                                 <span>Barcode Pabrik (Kemasan)</span>
                                 <span className="text-[11px] text-slate-400 font-normal">Opsional</span>
                             </label>
