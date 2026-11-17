@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { 
     FaBoxes, FaSearch, FaFilter, FaUndo, 
     FaFileExcel, FaSpinner, FaCoins, FaCashRegister, 
-    FaChartPie, FaCalendarAlt, FaBarcode 
+    FaChartPie, FaCalendarAlt, FaBarcode, FaColumns,
+    FaChevronDown, FaChevronUp
 } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import api from '../services/api';
@@ -19,6 +20,8 @@ export default function LaporanProdukTerjual() {
     });
 
     const [quickRange, setQuickRange] = useState('today');
+    const [showCustomDate, setShowCustomDate] = useState(false);
+    const [viewMode, setViewMode] = useState('compact'); // 'compact' (HD-optimized) | 'detailed' (10 columns)
     const [loading, setLoading] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
 
@@ -64,7 +67,7 @@ export default function LaporanProdukTerjual() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Pengaturan Rentang Cepat
+    // Filter Periode Cepat
     const handleQuickRange = (rangeKey) => {
         setQuickRange(rangeKey);
         const now = new Date();
@@ -74,20 +77,27 @@ export default function LaporanProdukTerjual() {
         if (rangeKey === 'today') {
             awal = todayStr;
             akhir = todayStr;
+            setShowCustomDate(false);
         } else if (rangeKey === 'yesterday') {
             const y = new Date();
             y.setDate(now.getDate() - 1);
             awal = y.toISOString().split('T')[0];
             akhir = awal;
+            setShowCustomDate(false);
         } else if (rangeKey === 'last7') {
             const d7 = new Date();
             d7.setDate(now.getDate() - 6);
             awal = d7.toISOString().split('T')[0];
             akhir = todayStr;
+            setShowCustomDate(false);
         } else if (rangeKey === 'thisMonth') {
             const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
             awal = firstDay.toISOString().split('T')[0];
             akhir = todayStr;
+            setShowCustomDate(false);
+        } else if (rangeKey === 'custom') {
+            setShowCustomDate(prev => !prev);
+            return;
         }
 
         const newFilters = { ...filters, tanggal_awal: awal, tanggal_akhir: akhir };
@@ -97,7 +107,6 @@ export default function LaporanProdukTerjual() {
 
     const handleFilterSubmit = (e) => {
         e.preventDefault();
-        setQuickRange('custom');
         fetchLaporan();
     };
 
@@ -109,10 +118,11 @@ export default function LaporanProdukTerjual() {
         };
         setFilters(resetData);
         setQuickRange('today');
+        setShowCustomDate(false);
         fetchLaporan(resetData);
     };
 
-    // Ekspor Excel
+    // Ekspor Excel (Selalu mengekspor data komprehensif lengkap)
     const handleExportExcel = () => {
         if (!laporan.produk_terjual || laporan.produk_terjual.length === 0) {
             toast.warning('Tidak ada data produk terjual untuk diekspor.');
@@ -140,7 +150,7 @@ export default function LaporanProdukTerjual() {
             wsSummary['!cols'] = [{ wch: 28 }, { wch: 25 }];
             XLSX.utils.book_append_sheet(workbook, wsSummary, 'Ringkasan Laporan');
 
-            // Sheet 2: Daftar Item Terjual
+            // Sheet 2: Daftar Item Terjual Lengkap
             const detailRows = laporan.produk_terjual.map((item, idx) => ({
                 'No': idx + 1,
                 'Kode Produk': item.kode || '-',
@@ -195,100 +205,111 @@ export default function LaporanProdukTerjual() {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4">
 
-            {/* Header Halaman */}
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-                        <FaBoxes className="text-emerald-600 text-2xl" /> Laporan Stok Barang Terjual
-                    </h2>
-                    <p className="text-sm text-slate-500 mt-1">
-                        Rekapitulasi kuantitas barang yang keluar/laku terjual, perputaran stok, omset, dan laba kotor harian.
-                    </p>
-                </div>
-
-                {/* Tombol Aksi Header */}
-                <div className="flex items-center gap-2">
-                    <button
-                        onClick={handleExportExcel}
-                        disabled={isExporting || laporan.produk_terjual.length === 0}
-                        className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold transition-all shadow-sm disabled:opacity-50"
-                    >
-                        <FaFileExcel className="text-base" /> {isExporting ? 'Mengunduh...' : 'Ekspor Excel'}
-                    </button>
-                </div>
-            </div>
-
-            {/* Quick Filter Buttons & Form Filter */}
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
-                <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider mr-2 flex items-center gap-1.5">
-                        <FaCalendarAlt /> Periode:
-                    </span>
-                    <button
-                        type="button"
-                        onClick={() => handleQuickRange('today')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                            quickRange === 'today' 
-                                ? 'bg-emerald-600 text-white shadow-sm' 
-                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                    >
-                        Hari Ini
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleQuickRange('yesterday')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                            quickRange === 'yesterday' 
-                                ? 'bg-emerald-600 text-white shadow-sm' 
-                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                    >
-                        Kemarin
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleQuickRange('last7')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                            quickRange === 'last7' 
-                                ? 'bg-emerald-600 text-white shadow-sm' 
-                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                    >
-                        7 Hari Terakhir
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleQuickRange('thisMonth')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                            quickRange === 'thisMonth' 
-                                ? 'bg-emerald-600 text-white shadow-sm' 
-                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                    >
-                        Bulan Ini
-                    </button>
-                </div>
-
-                <form onSubmit={handleFilterSubmit} className="flex flex-wrap gap-4 items-end">
-                    <div className="flex-1 min-w-50">
-                        <label className="block text-xs font-semibold text-slate-600 mb-1">Cari Produk / Barcode / Kode</label>
-                        <div className="relative">
-                            <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                            <input
-                                type="text"
-                                placeholder="Ketik nama produk, barcode, atau kode..."
-                                value={filters.search}
-                                onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-                                className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                            />
+            {/* TOOLBAR UTAMA TERPADU (Compact All-in-One Bar) */}
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+                {/* Baris Atas: Judul, Tombol Periode Cepat & Ekspor Excel */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    
+                    {/* Judul & Badge Ringkas */}
+                    <div className="flex items-center gap-2.5">
+                        <div className="p-2 bg-emerald-100 text-emerald-700 rounded-lg shrink-0">
+                            <FaBoxes className="text-lg" />
+                        </div>
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <h2 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">
+                                    Stok Barang Terjual
+                                </h2>
+                                <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[11px] font-bold">
+                                    {laporan.ringkasan.total_item_terjual} pcs keluar
+                                </span>
+                            </div>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                                Periode: <span className="font-semibold text-slate-700">{filters.tanggal_awal}</span> s/d <span className="font-semibold text-slate-700">{filters.tanggal_akhir}</span>
+                            </p>
                         </div>
                     </div>
 
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1">Tanggal Mulai</label>
+                    {/* Tombol Periode Cepat & Aksi */}
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <div className="inline-flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+                            <button
+                                type="button"
+                                onClick={() => handleQuickRange('today')}
+                                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
+                                    quickRange === 'today' && !showCustomDate
+                                        ? 'bg-white text-emerald-700 shadow-2xs font-bold' 
+                                        : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                            >
+                                Hari Ini
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleQuickRange('yesterday')}
+                                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
+                                    quickRange === 'yesterday' && !showCustomDate
+                                        ? 'bg-white text-emerald-700 shadow-2xs font-bold' 
+                                        : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                            >
+                                Kemarin
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleQuickRange('last7')}
+                                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
+                                    quickRange === 'last7' && !showCustomDate
+                                        ? 'bg-white text-emerald-700 shadow-2xs font-bold' 
+                                        : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                            >
+                                7 Hari
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleQuickRange('thisMonth')}
+                                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
+                                    quickRange === 'thisMonth' && !showCustomDate
+                                        ? 'bg-white text-emerald-700 shadow-2xs font-bold' 
+                                        : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                            >
+                                Bulan Ini
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleQuickRange('custom')}
+                                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all flex items-center gap-1 ${
+                                    showCustomDate || quickRange === 'custom'
+                                        ? 'bg-emerald-600 text-white shadow-2xs font-bold' 
+                                        : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                                title="Buka rentang tanggal khusus"
+                            >
+                                <FaCalendarAlt className="text-[10px]" /> Kustom {showCustomDate ? <FaChevronUp className="text-[9px]" /> : <FaChevronDown className="text-[9px]" />}
+                            </button>
+                        </div>
+
+                        {/* Tombol Ekspor Excel */}
+                        <button
+                            type="button"
+                            onClick={handleExportExcel}
+                            disabled={isExporting || laporan.produk_terjual.length === 0}
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs disabled:opacity-50 shrink-0"
+                            title="Unduh file Excel rincian stok terjual"
+                        >
+                            <FaFileExcel className="text-xs" /> {isExporting ? 'Mengunduh...' : 'Ekspor Excel'}
+                        </button>
+                    </div>
+                </div>
+
+                {/* Form Filter Rentang Tanggal Kustom (Collapsible / Compact) */}
+                {showCustomDate && (
+                    <form onSubmit={handleFilterSubmit} className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5 animate-fade-in text-xs">
+                        <span className="font-bold text-slate-600 uppercase tracking-wider text-[11px]">Rentang:</span>
                         <input
                             type="date"
                             value={filters.tanggal_awal}
@@ -296,12 +317,9 @@ export default function LaporanProdukTerjual() {
                                 setFilters({ ...filters, tanggal_awal: e.target.value });
                                 setQuickRange('custom');
                             }}
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                            className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none bg-white font-medium"
                         />
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1">Tanggal Sampai</label>
+                        <span className="text-slate-400">s/d</span>
                         <input
                             type="date"
                             value={filters.tanggal_akhir}
@@ -309,204 +327,383 @@ export default function LaporanProdukTerjual() {
                                 setFilters({ ...filters, tanggal_akhir: e.target.value });
                                 setQuickRange('custom');
                             }}
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                            className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none bg-white font-medium"
                         />
-                    </div>
-
-                    <div className="flex gap-2">
                         <button
                             type="submit"
-                            className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-semibold transition-colors"
+                            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold flex items-center gap-1 transition-colors"
                         >
-                            <FaFilter /> Terapkan Filter
+                            <FaFilter className="text-[10px]" /> Terapkan
                         </button>
                         <button
                             type="button"
                             onClick={handleResetFilter}
-                            className="flex items-center gap-2 px-4 py-2 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 rounded-lg text-sm font-semibold transition-colors"
+                            className="px-2.5 py-1.5 border border-slate-300 text-slate-600 hover:bg-slate-100 rounded-lg font-medium flex items-center gap-1 transition-colors"
                         >
-                            <FaUndo /> Reset
+                            <FaUndo className="text-[10px]" /> Reset
                         </button>
+                    </form>
+                )}
+
+                {/* Baris Pencarian Cepat & Toggle Mode Tampilan */}
+                <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                    <form onSubmit={handleFilterSubmit} className="relative w-full sm:w-80">
+                        <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs" />
+                        <input
+                            type="text"
+                            placeholder="Cari nama barang / barcode / kode [Enter]..."
+                            value={filters.search}
+                            onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+                            className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none bg-slate-50/50"
+                        />
+                    </form>
+
+                    {/* Sakelar Mode Tampilan (Ringkas HD vs Kolom Lengkap) */}
+                    <div className="flex items-center gap-2 self-end sm:self-auto">
+                        <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
+                            <FaColumns className="text-slate-400" /> Tampilan:
+                        </span>
+                        <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs font-semibold">
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('compact')}
+                                className={`px-2.5 py-1 rounded-md transition-all ${
+                                    viewMode === 'compact'
+                                        ? 'bg-white text-emerald-700 shadow-2xs font-bold'
+                                        : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                                title="Mode Ramping Optimal untuk Layar HD (6 Kolom padat tanpa horizontal scroll)"
+                            >
+                                Ringkas (HD)
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('detailed')}
+                                className={`px-2.5 py-1 rounded-md transition-all ${
+                                    viewMode === 'detailed'
+                                        ? 'bg-white text-emerald-700 shadow-2xs font-bold'
+                                        : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                                title="Mode Kolom Lengkap Terpisah (10 Kolom tradisional)"
+                            >
+                                Kolom Penuh
+                            </button>
+                        </div>
                     </div>
-                </form>
+                </div>
             </div>
 
-            {/* KPI Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                    <div className="p-3.5 bg-blue-50 text-blue-600 rounded-xl">
-                        <FaBoxes className="text-2xl" />
+            {/* STRIP METRIK KPI RAMPAK (Compact Metric Strip) */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                {/* KPI 1: Total Terjual */}
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs flex items-center gap-3">
+                    <div className="p-2.5 bg-blue-50 text-blue-600 rounded-lg shrink-0">
+                        <FaBoxes className="text-lg" />
                     </div>
-                    <div>
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Terjual</p>
-                        <h4 className="text-2xl font-black text-slate-800 mt-0.5">
-                            {laporan.ringkasan.total_item_terjual.toLocaleString('id-ID')} <span className="text-xs font-bold text-slate-500">pcs</span>
+                    <div className="min-w-0">
+                        <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider truncate">
+                            Total Terjual
+                        </p>
+                        <h4 className="text-base sm:text-lg font-black text-slate-800 leading-tight mt-0.5">
+                            {laporan.ringkasan.total_item_terjual.toLocaleString('id-ID')} <span className="text-xs font-bold text-slate-500 font-sans">pcs</span>
                         </h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5">{laporan.ringkasan.total_jenis_produk} varian produk laku</p>
+                        <p className="text-[10px] text-slate-400 truncate">{laporan.ringkasan.total_jenis_produk} SKU laku</p>
                     </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                    <div className="p-3.5 bg-emerald-50 text-emerald-600 rounded-xl">
-                        <FaCashRegister className="text-2xl" />
+                {/* KPI 2: Omset Penjualan */}
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs flex items-center gap-3">
+                    <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-lg shrink-0">
+                        <FaCashRegister className="text-lg" />
                     </div>
-                    <div>
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Omset Penjualan</p>
-                        <h4 className="text-2xl font-black text-emerald-600 mt-0.5">
+                    <div className="min-w-0">
+                        <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider truncate">
+                            Omset Penjualan
+                        </p>
+                        <h4 className="text-base sm:text-lg font-black text-emerald-600 leading-tight mt-0.5 truncate">
                             {formatRupiah(laporan.ringkasan.total_omset)}
                         </h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Total penerimaan kas kotor</p>
+                        <p className="text-[10px] text-slate-400 truncate">Penerimaan kotor</p>
                     </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                    <div className="p-3.5 bg-amber-50 text-amber-600 rounded-xl">
-                        <FaCoins className="text-2xl" />
+                {/* KPI 3: Modal HPP */}
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs flex items-center gap-3">
+                    <div className="p-2.5 bg-amber-50 text-amber-600 rounded-lg shrink-0">
+                        <FaCoins className="text-lg" />
                     </div>
-                    <div>
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total HPP / Modal</p>
-                        <h4 className="text-2xl font-black text-slate-800 mt-0.5">
+                    <div className="min-w-0">
+                        <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider truncate">
+                            Total Modal (HPP)
+                        </p>
+                        <h4 className="text-base sm:text-lg font-black text-slate-800 leading-tight mt-0.5 truncate">
                             {formatRupiah(laporan.ringkasan.total_hpp)}
                         </h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Harga pokok barang terjual</p>
+                        <p className="text-[10px] text-slate-400 truncate">Modal barang laku</p>
                     </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                    <div className="p-3.5 bg-purple-50 text-purple-600 rounded-xl">
-                        <FaChartPie className="text-2xl" />
+                {/* KPI 4: Estimasi Laba */}
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs flex items-center gap-3">
+                    <div className="p-2.5 bg-purple-50 text-purple-600 rounded-lg shrink-0">
+                        <FaChartPie className="text-lg" />
                     </div>
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Estimasi Laba</p>
-                            <span className="text-[10px] font-bold bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded">
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                            <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider truncate">
+                                Laba Kotor
+                            </p>
+                            <span className="text-[10px] font-bold bg-purple-100 text-purple-700 px-1 py-0.2 rounded shrink-0">
                                 {laporan.ringkasan.margin_persen}%
                             </span>
                         </div>
-                        <h4 className="text-2xl font-black text-purple-700 mt-0.5">
+                        <h4 className="text-base sm:text-lg font-black text-purple-700 leading-tight mt-0.5 truncate">
                             {formatRupiah(laporan.ringkasan.total_laba_kotor)}
                         </h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Laba kotor (Omset - HPP)</p>
+                        <p className="text-[10px] text-slate-400 truncate">Omset - Modal</p>
                     </div>
                 </div>
             </div>
 
-            {/* Table Data Stok Terjual */}
+            {/* TABEL DATA STOK TERJUAL (Sticky Header & HD Optimized) */}
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
-                    <h3 className="font-bold text-slate-800 text-sm">
-                        Rincian Kuantitas Barang Keluar ({filters.tanggal_awal} s/d {filters.tanggal_akhir})
-                    </h3>
-                    <span className="text-xs text-slate-500">
-                        Menampilkan {laporan.produk_terjual.length} produk
+                <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex justify-between items-center text-xs">
+                    <span className="font-bold text-slate-700">
+                        Daftar Produk Terjual ({laporan.produk_terjual.length} SKU ditemukan)
+                    </span>
+                    <span className="text-slate-400 font-medium">
+                        {viewMode === 'compact' ? 'Mode Tampilan: Ringkas (Ramah Layar HD)' : 'Mode Tampilan: 10 Kolom Lengkap'}
                     </span>
                 </div>
 
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left text-slate-600">
-                        <thead className="text-xs uppercase bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-                            <tr>
-                                <th className="px-4 py-3.5 text-center w-12">No</th>
-                                <th className="px-4 py-3.5">Kode / Barcode</th>
-                                <th className="px-4 py-3.5">Nama Produk</th>
-                                <th className="px-4 py-3.5 text-center">Sisa Stok</th>
-                                <th className="px-4 py-3.5 text-right">Harga Beli</th>
-                                <th className="px-4 py-3.5 text-right">Harga Jual</th>
-                                <th className="px-4 py-3.5 text-center bg-emerald-50 text-emerald-800">Qty Terjual</th>
-                                <th className="px-4 py-3.5 text-right">Total Omset</th>
-                                <th className="px-4 py-3.5 text-right">Total HPP</th>
-                                <th className="px-4 py-3.5 text-right">Laba Kotor</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {loading ? (
+                <div className="overflow-x-auto max-h-[calc(100vh-21rem)] overflow-y-auto">
+                    {viewMode === 'compact' ? (
+                        /* ================= MODE RINGKAS (6 KOLOM PADAT RAMAH LAYAR HD) ================= */
+                        <table className="w-full text-xs text-left text-slate-600">
+                            <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] uppercase text-slate-700 font-bold border-b border-slate-200 shadow-2xs">
                                 <tr>
-                                    <td colSpan="10" className="px-6 py-12 text-center text-slate-500">
-                                        <FaSpinner className="animate-spin text-2xl mx-auto mb-2 text-emerald-600" />
-                                        <span>Memuat data stok barang terjual...</span>
-                                    </td>
+                                    <th className="px-3 py-2.5 text-center w-10">No</th>
+                                    <th className="px-3 py-2.5">Produk & Barcode</th>
+                                    <th className="px-3 py-2.5 text-right w-28">Harga Satuan</th>
+                                    <th className="px-3 py-2.5 text-center w-22">Sisa Stok</th>
+                                    <th className="px-3 py-2.5 text-center w-28 bg-emerald-100/60 text-emerald-900">Qty Terjual</th>
+                                    <th className="px-3 py-2.5 text-right w-36">Omset & HPP</th>
+                                    <th className="px-3 py-2.5 text-right w-36">Laba Kotor</th>
                                 </tr>
-                            ) : laporan.produk_terjual.length === 0 ? (
-                                <tr>
-                                    <td colSpan="10" className="px-6 py-12 text-center text-slate-400">
-                                        <FaBoxes className="text-4xl mx-auto mb-2 opacity-30" />
-                                        <span>Tidak ada riwayat penjualan produk pada periode yang dipilih.</span>
-                                    </td>
-                                </tr>
-                            ) : (
-                                laporan.produk_terjual.map((item, idx) => (
-                                    <tr key={item.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                                        <td className="px-4 py-3 text-center text-slate-400 font-medium">{idx + 1}</td>
-                                        <td className="px-4 py-3 font-mono text-xs">
-                                            <div className="font-semibold text-slate-800">{item.kode || '-'}</div>
-                                            {item.barcode ? (
-                                                <div className="text-[10px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 w-fit mt-0.5 flex items-center gap-1 font-mono">
-                                                    <FaBarcode className="text-[9px]" /> {item.barcode}
-                                                </div>
-                                            ) : (
-                                                <span className="text-[10px] text-slate-400">-</span>
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-3 font-bold text-slate-800">
-                                            {item.deskripsi}
-                                        </td>
-                                        <td className="px-4 py-3 text-center">
-                                            <span className={`px-2 py-0.5 rounded text-xs font-bold ${
-                                                item.sisa_stok <= 0 
-                                                    ? 'bg-red-100 text-red-700' 
-                                                    : item.sisa_stok <= 5 
-                                                        ? 'bg-amber-100 text-amber-800' 
-                                                        : 'bg-slate-100 text-slate-700'
-                                            }`}>
-                                                {item.sisa_stok}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 text-right text-slate-600">
-                                            {formatRupiah(item.harga_beli)}
-                                        </td>
-                                        <td className="px-4 py-3 text-right text-slate-800 font-medium">
-                                            {formatRupiah(item.harga_jual)}
-                                        </td>
-                                        <td className="px-4 py-3 text-center bg-emerald-50/50">
-                                            <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 rounded-full font-black text-xs">
-                                                {item.total_terjual} pcs
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 text-right font-bold text-emerald-600">
-                                            {formatRupiah(item.total_omset)}
-                                        </td>
-                                        <td className="px-4 py-3 text-right font-medium text-slate-600">
-                                            {formatRupiah(item.total_hpp)}
-                                        </td>
-                                        <td className="px-4 py-3 text-right font-bold text-purple-700">
-                                            {formatRupiah(item.laba_kotor)}
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {loading ? (
+                                    <tr>
+                                        <td colSpan="7" className="px-4 py-12 text-center text-slate-500">
+                                            <FaSpinner className="animate-spin text-2xl mx-auto mb-2 text-emerald-600" />
+                                            <span>Memuat data stok barang terjual...</span>
                                         </td>
                                     </tr>
-                                ))
+                                ) : laporan.produk_terjual.length === 0 ? (
+                                    <tr>
+                                        <td colSpan="7" className="px-4 py-12 text-center text-slate-400">
+                                            <FaBoxes className="text-4xl mx-auto mb-2 opacity-30" />
+                                            <span>Tidak ada data penjualan produk pada periode yang dipilih.</span>
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    laporan.produk_terjual.map((item, idx) => (
+                                        <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
+                                            <td className="px-3 py-2.5 text-center text-slate-400 font-medium">{idx + 1}</td>
+                                            
+                                            {/* Kolom 1: Produk & Barcode */}
+                                            <td className="px-3 py-2.5">
+                                                <div className="font-bold text-slate-800 text-xs sm:text-sm line-clamp-1" title={item.deskripsi}>
+                                                    {item.deskripsi}
+                                                </div>
+                                                <div className="flex items-center gap-1.5 mt-0.5 font-mono text-[11px] text-slate-500">
+                                                    <span>{item.kode || '-'}</span>
+                                                    {item.barcode && (
+                                                        <span className="text-[10px] text-blue-700 bg-blue-50 px-1 py-0.2 rounded border border-blue-100 inline-flex items-center gap-1">
+                                                            <FaBarcode className="text-[8px]" /> {item.barcode}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </td>
+
+                                            {/* Kolom 2: Harga Jual & Harga Modal */}
+                                            <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                                <div className="font-bold text-slate-800">{formatRupiah(item.harga_jual)}</div>
+                                                <div className="text-[10px] text-slate-400 mt-0.5">Modal: {formatRupiah(item.harga_beli)}</div>
+                                            </td>
+
+                                            {/* Kolom 3: Sisa Stok Saat Ini */}
+                                            <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                                                <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                                                    item.sisa_stok <= 0 
+                                                        ? 'bg-red-100 text-red-700 border border-red-200' 
+                                                        : item.sisa_stok <= 5 
+                                                            ? 'bg-amber-100 text-amber-800 border border-amber-200' 
+                                                            : 'bg-slate-100 text-slate-700'
+                                                }`}>
+                                                    {item.sisa_stok} pcs
+                                                </span>
+                                            </td>
+
+                                            {/* Kolom 4: Qty Terjual (Highlight Utama) */}
+                                            <td className="px-3 py-2.5 text-center bg-emerald-50/40 whitespace-nowrap">
+                                                <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg font-black text-xs">
+                                                    {item.total_terjual} pcs
+                                                </span>
+                                            </td>
+
+                                            {/* Kolom 5: Omset & HPP */}
+                                            <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                                <div className="font-bold text-emerald-700 text-xs sm:text-sm">
+                                                    {formatRupiah(item.total_omset)}
+                                                </div>
+                                                <div className="text-[10px] text-slate-400 mt-0.5">
+                                                    HPP: {formatRupiah(item.total_hpp)}
+                                                </div>
+                                            </td>
+
+                                            {/* Kolom 6: Laba Kotor & Margin */}
+                                            <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                                <div className="font-black text-purple-700 text-xs sm:text-sm">
+                                                    {formatRupiah(item.laba_kotor)}
+                                                </div>
+                                                <div className="text-[10px] text-purple-600 mt-0.5 font-semibold">
+                                                    Margin: {item.total_omset > 0 ? Math.round((item.laba_kotor / item.total_omset) * 100) : 0}%
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                            {!loading && laporan.produk_terjual.length > 0 && (
+                                <tfoot className="sticky bottom-0 bg-slate-100 font-bold text-slate-800 border-t-2 border-slate-300 shadow-md text-xs">
+                                    <tr>
+                                        <td colSpan="4" className="px-3 py-3 text-right uppercase text-[11px] tracking-wider">
+                                            Total Keseluruhan:
+                                        </td>
+                                        <td className="px-3 py-3 text-center bg-emerald-100 text-emerald-950 font-black text-xs sm:text-sm whitespace-nowrap">
+                                            {laporan.ringkasan.total_item_terjual} pcs
+                                        </td>
+                                        <td className="px-3 py-3 text-right whitespace-nowrap">
+                                            <div className="text-emerald-800 font-black text-xs sm:text-sm">
+                                                {formatRupiah(laporan.ringkasan.total_omset)}
+                                            </div>
+                                            <div className="text-[10px] text-slate-500 font-normal">
+                                                HPP: {formatRupiah(laporan.ringkasan.total_hpp)}
+                                            </div>
+                                        </td>
+                                        <td className="px-3 py-3 text-right text-purple-800 font-black text-xs sm:text-sm whitespace-nowrap">
+                                            {formatRupiah(laporan.ringkasan.total_laba_kotor)}
+                                        </td>
+                                    </tr>
+                                </tfoot>
                             )}
-                        </tbody>
-                        {!loading && laporan.produk_terjual.length > 0 && (
-                            <tfoot className="bg-slate-100 font-bold text-slate-800 border-t-2 border-slate-300">
+                        </table>
+                    ) : (
+                        /* ================= MODE LENGKAP (10 KOLOM TRADISIONAL) ================= */
+                        <table className="w-full text-xs text-left text-slate-600">
+                            <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] uppercase text-slate-700 font-bold border-b border-slate-200 shadow-2xs">
                                 <tr>
-                                    <td colSpan="6" className="px-4 py-3.5 text-right uppercase text-xs tracking-wider">
-                                        Total Keseluruhan:
-                                    </td>
-                                    <td className="px-4 py-3.5 text-center bg-emerald-100 text-emerald-900 font-black">
-                                        {laporan.ringkasan.total_item_terjual} pcs
-                                    </td>
-                                    <td className="px-4 py-3.5 text-right text-emerald-700">
-                                        {formatRupiah(laporan.ringkasan.total_omset)}
-                                    </td>
-                                    <td className="px-4 py-3.5 text-right text-slate-700">
-                                        {formatRupiah(laporan.ringkasan.total_hpp)}
-                                    </td>
-                                    <td className="px-4 py-3.5 text-right text-purple-800 font-black">
-                                        {formatRupiah(laporan.ringkasan.total_laba_kotor)}
-                                    </td>
+                                    <th className="px-3 py-2.5 text-center w-10">No</th>
+                                    <th className="px-3 py-2.5">Kode / Barcode</th>
+                                    <th className="px-3 py-2.5 min-w-40">Nama Produk</th>
+                                    <th className="px-3 py-2.5 text-center w-20">Sisa Stok</th>
+                                    <th className="px-3 py-2.5 text-right w-24">Harga Beli</th>
+                                    <th className="px-3 py-2.5 text-right w-24">Harga Jual</th>
+                                    <th className="px-3 py-2.5 text-center w-24 bg-emerald-50 text-emerald-800">Qty Terjual</th>
+                                    <th className="px-3 py-2.5 text-right w-28">Total Omset</th>
+                                    <th className="px-3 py-2.5 text-right w-28">Total HPP</th>
+                                    <th className="px-3 py-2.5 text-right w-28">Laba Kotor</th>
                                 </tr>
-                            </tfoot>
-                        )}
-                    </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {loading ? (
+                                    <tr>
+                                        <td colSpan="10" className="px-4 py-12 text-center text-slate-500">
+                                            <FaSpinner className="animate-spin text-2xl mx-auto mb-2 text-emerald-600" />
+                                            <span>Memuat data stok barang terjual...</span>
+                                        </td>
+                                    </tr>
+                                ) : laporan.produk_terjual.length === 0 ? (
+                                    <tr>
+                                        <td colSpan="10" className="px-4 py-12 text-center text-slate-400">
+                                            <FaBoxes className="text-4xl mx-auto mb-2 opacity-30" />
+                                            <span>Tidak ada riwayat penjualan produk pada periode yang dipilih.</span>
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    laporan.produk_terjual.map((item, idx) => (
+                                        <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                            <td className="px-3 py-2 text-center text-slate-400 font-medium">{idx + 1}</td>
+                                            <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                                                <div className="font-semibold text-slate-800">{item.kode || '-'}</div>
+                                                {item.barcode && (
+                                                    <div className="text-[10px] text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-100 w-fit mt-0.5 flex items-center gap-1 font-mono">
+                                                        <FaBarcode className="text-[8px]" /> {item.barcode}
+                                                    </div>
+                                                )}
+                                            </td>
+                                            <td className="px-3 py-2 font-bold text-slate-800">
+                                                {item.deskripsi}
+                                            </td>
+                                            <td className="px-3 py-2 text-center whitespace-nowrap">
+                                                <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                                                    item.sisa_stok <= 0 
+                                                        ? 'bg-red-100 text-red-700' 
+                                                        : item.sisa_stok <= 5 
+                                                            ? 'bg-amber-100 text-amber-800' 
+                                                            : 'bg-slate-100 text-slate-700'
+                                                }`}>
+                                                    {item.sisa_stok}
+                                                </span>
+                                            </td>
+                                            <td className="px-3 py-2 text-right text-slate-600 whitespace-nowrap">
+                                                {formatRupiah(item.harga_beli)}
+                                            </td>
+                                            <td className="px-3 py-2 text-right text-slate-800 font-medium whitespace-nowrap">
+                                                {formatRupiah(item.harga_jual)}
+                                            </td>
+                                            <td className="px-3 py-2 text-center bg-emerald-50/50 whitespace-nowrap">
+                                                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full font-black text-xs">
+                                                    {item.total_terjual} pcs
+                                                </span>
+                                            </td>
+                                            <td className="px-3 py-2 text-right font-bold text-emerald-600 whitespace-nowrap">
+                                                {formatRupiah(item.total_omset)}
+                                            </td>
+                                            <td className="px-3 py-2 text-right font-medium text-slate-600 whitespace-nowrap">
+                                                {formatRupiah(item.total_hpp)}
+                                            </td>
+                                            <td className="px-3 py-2 text-right font-bold text-purple-700 whitespace-nowrap">
+                                                {formatRupiah(item.laba_kotor)}
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                            {!loading && laporan.produk_terjual.length > 0 && (
+                                <tfoot className="sticky bottom-0 bg-slate-100 font-bold text-slate-800 border-t-2 border-slate-300 shadow-md text-xs">
+                                    <tr>
+                                        <td colSpan="6" className="px-3 py-2.5 text-right uppercase text-[11px] tracking-wider">
+                                            Total Keseluruhan:
+                                        </td>
+                                        <td className="px-3 py-2.5 text-center bg-emerald-100 text-emerald-900 font-black whitespace-nowrap">
+                                            {laporan.ringkasan.total_item_terjual} pcs
+                                        </td>
+                                        <td className="px-3 py-2.5 text-right text-emerald-700 whitespace-nowrap">
+                                            {formatRupiah(laporan.ringkasan.total_omset)}
+                                        </td>
+                                        <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
+                                            {formatRupiah(laporan.ringkasan.total_hpp)}
+                                        </td>
+                                        <td className="px-3 py-2.5 text-right text-purple-800 font-black whitespace-nowrap">
+                                            {formatRupiah(laporan.ringkasan.total_laba_kotor)}
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            )}
+                        </table>
+                    )}
                 </div>
             </div>
         </div>
