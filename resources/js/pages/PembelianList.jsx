@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { FaPlus, FaBan, FaClipboardList, FaSearch, FaFilter, FaUndo, FaFileExcel } from 'react-icons/fa';
+import { FaPlus, FaBan, FaClipboardList, FaSearch, FaFilter, FaUndo, FaFileExcel, FaEye } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import api from '../services/api';
 import { formatRupiah } from '../utils/format';
 import ModalFormPembelian from '../components/pembelian/ModalFormPembelian';
+import ModalDetailPembelian from '../components/pembelian/ModalDetailPembelian';
 import * as XLSX from 'xlsx';
 
 export default function PembelianList() {
@@ -15,6 +16,15 @@ export default function PembelianList() {
         lastPage: 1,
         total: 0,
     });
+
+    // State Modal Detail
+    const [isModalDetailOpen, setIsModalDetailOpen] = useState(false);
+    const [selectedPembelianId, setSelectedPembelianId] = useState(null);
+
+    const handleOpenDetail = (id) => {
+        setSelectedPembelianId(id);
+        setIsModalDetailOpen(true);
+    };
 
     // State untuk Filter
     const [filters, setFilters] = useState({
@@ -140,6 +150,12 @@ export default function PembelianList() {
                 onSuccess={() => fetchPembelians(pagination.currentPage)}
             />
 
+            <ModalDetailPembelian
+                isOpen={isModalDetailOpen}
+                onClose={() => setIsModalDetailOpen(false)}
+                pembelianId={selectedPembelianId}
+            />
+
             {/* Header */}
             <div className="p-6 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
@@ -211,33 +227,51 @@ export default function PembelianList() {
             {/* Table Data */}
             <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left text-slate-600">
-                    <thead className="text-xs text-slate-700 uppercase bg-white border-b border-slate-200">
+                    <thead className="text-xs text-slate-700 uppercase bg-slate-50 border-b border-slate-200">
                         <tr>
-                            <th className="px-6 py-4">Tanggal</th>
-                            <th className="px-6 py-4">Kasir / Admin</th>
-                            <th className="px-6 py-4 text-right">Total Nominal</th>
-                            <th className="px-6 py-4 text-center">Status</th>
-                            <th className="px-6 py-4 text-center">Aksi</th>
+                            <th className="px-5 py-4">Kode Trx</th>
+                            <th className="px-5 py-4">Tanggal</th>
+                            <th className="px-5 py-4">Petugas / Admin</th>
+                            <th className="px-5 py-4 text-center">Item Restock</th>
+                            <th className="px-5 py-4 text-right">Total Nominal</th>
+                            <th className="px-5 py-4 text-center">Status</th>
+                            <th className="px-5 py-4 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         {loading ? (
                             <tr>
-                                <td colSpan="5" className="px-6 py-8 text-center text-slate-500">Memuat data pembelian...</td>
+                                <td colSpan="7" className="px-6 py-10 text-center text-slate-500">Memuat data pembelian...</td>
                             </tr>
                         ) : pembelians.length === 0 ? (
                             <tr>
-                                <td colSpan="5" className="px-6 py-8 text-center text-slate-500">Tidak ada data ditemukan.</td>
+                                <td colSpan="7" className="px-6 py-10 text-center text-slate-500">Tidak ada data pembelian ditemukan.</td>
                             </tr>
                         ) : (
                             pembelians.map((trx) => (
                                 <tr key={trx.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                                    <td className="px-6 py-4 font-medium">{new Date(trx.tanggal).toISOString().substring(0,10)}</td>
-                                    <td className="px-6 py-4">{trx.pengguna?.name || trx.pengguna?.nama || '-'}</td>
-                                    <td className="px-6 py-4 text-right font-bold text-slate-800">
+                                    <td className="px-5 py-4 font-mono font-bold text-slate-800 text-xs">
+                                        <span className="bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                                            {trx.kode_trx || `PBL-${trx.id}`}
+                                        </span>
+                                    </td>
+                                    <td className="px-5 py-4 font-medium text-slate-700">
+                                        {new Date(trx.tanggal || trx.created_at).toLocaleDateString('id-ID', {
+                                            day: 'numeric',
+                                            month: 'short',
+                                            year: 'numeric'
+                                        })}
+                                    </td>
+                                    <td className="px-5 py-4 font-medium text-slate-800">{trx.pengguna?.nama || trx.pengguna?.name || '-'}</td>
+                                    <td className="px-5 py-4 text-center">
+                                        <span className="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold">
+                                            {trx.detail?.length || 0} jenis ({trx.detail?.reduce((acc, d) => acc + (parseInt(d.jumlah) || 0), 0) || 0} pcs)
+                                        </span>
+                                    </td>
+                                    <td className="px-5 py-4 text-right font-bold text-slate-900">
                                         {formatRupiah(trx.total)}
                                     </td>
-                                    <td className="px-6 py-4 text-center">
+                                    <td className="px-5 py-4 text-center">
                                         <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                                             trx.status === 'completed' 
                                                 ? 'bg-emerald-100 text-emerald-700' 
@@ -246,15 +280,22 @@ export default function PembelianList() {
                                             {trx.status === 'completed' ? 'Selesai' : 'Batal'}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4">
-                                        <div className="flex justify-center gap-2">
+                                    <td className="px-5 py-4">
+                                        <div className="flex justify-center items-center gap-1.5">
+                                            <button 
+                                                onClick={() => handleOpenDetail(trx.id)} 
+                                                className="px-2.5 py-1.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors flex items-center gap-1.5 text-xs font-bold shadow-2xs" 
+                                                title="Lihat Rincian Barang Pembelian"
+                                            >
+                                                <FaEye /> Detail
+                                            </button>
                                             {trx.status !== 'cancel' && (
                                                 <button 
                                                     onClick={() => handleCancel(trx.id, trx.kode_trx)} 
-                                                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors flex items-center gap-1 text-xs font-medium" 
+                                                    className="px-2 py-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors flex items-center gap-1 text-xs font-medium" 
                                                     title="Batalkan Transaksi"
                                                 >
-                                                    <FaBan /> Batalkan
+                                                    <FaBan /> Batal
                                                 </button>
                                             )}
                                         </div>

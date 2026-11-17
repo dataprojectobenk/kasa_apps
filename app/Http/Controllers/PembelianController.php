@@ -118,15 +118,25 @@ class PembelianController extends Controller
         }
     }
 
-    public function show(Pembelian $pembelian)
+    public function show($id)
     {
+        $pembelianId = $id instanceof Pembelian ? $id->id : $id;
+        $pembelian = Pembelian::with([
+            'pengguna:id,nama,username',
+            'detail.produk:id,kode,barcode,deskripsi,harga_beli,harga_jual,stok'
+        ])->find($pembelianId);
+
+        if (!$pembelian) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data pembelian tidak ditemukan.'
+            ], 404);
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'Detail pembelian.',
-            'data' => $pembelian->load([
-                'pengguna:id,name',
-                'detail.produk:id,kode_produk,nama_produk'
-            ])
+            'message' => 'Detail pembelian berhasil diambil.',
+            'data' => $pembelian
         ]);
     }
 
