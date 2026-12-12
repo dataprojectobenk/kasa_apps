@@ -107,6 +107,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/update-password', [PortalSantriController::class, 'updatePassword']); // Fitur Baru
             Route::post('/logout', [PortalSantriController::class, 'logout']);
             Route::post('/update-limit', [PortalSantriController::class, 'updateLimit']);
+            Route::get('/raport/semesters', [PortalSantriController::class, 'raportSemesters']);
+            Route::get('/raport', [PortalSantriController::class, 'raportDetail']);
         });
     });
 });

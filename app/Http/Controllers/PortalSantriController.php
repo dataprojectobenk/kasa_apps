@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Santri;
 use App\Models\Transaksi;
+use App\Services\AkademikRaportGateway;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -160,6 +161,57 @@ class PortalSantriController extends Controller
             'status' => true,
             'message' => 'Limit transaksi harian berhasil diperbarui.',
             'data' => ['limit_trx' => $user->limit_trx]
+        ]);
+    }
+
+    public function raportSemesters(Request $request, AkademikRaportGateway $gateway)
+    {
+        $nis = trim((string) ($request->user()?->nis ?? ''));
+        if ($nis === '') {
+            return response()->json([
+                'status' => false,
+                'message' => 'NIS santri belum terhubung pada akun ini.',
+            ], 422);
+        }
+
+        $result = $gateway->fetchSemesters($nis);
+
+        if (! $result['ok']) {
+            return response()->json([
+                'status' => false,
+                'message' => $result['message'],
+            ], $result['status_code']);
+        }
+
+        return response()->json([
+            'status' => true,
+            'data' => $result['data'],
+        ]);
+    }
+
+    public function raportDetail(Request $request, AkademikRaportGateway $gateway)
+    {
+        $nis = trim((string) ($request->user()?->nis ?? ''));
+        if ($nis === '') {
+            return response()->json([
+                'status' => false,
+                'message' => 'NIS santri belum terhubung pada akun ini.',
+            ], 422);
+        }
+
+        $semesterId = $request->integer('semester_id') ?: null;
+        $result = $gateway->fetchRaport($nis, $semesterId);
+
+        if (! $result['ok']) {
+            return response()->json([
+                'status' => false,
+                'message' => $result['message'],
+            ], $result['status_code']);
+        }
+
+        return response()->json([
+            'status' => true,
+            'data' => $result['data'],
         ]);
     }
 }

@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'akademik' => [
+        'base_url' => env('AKADEMIK_API_BASE_URL', 'http://127.0.0.1:8000/api/v1'),
+        'api_key' => env('AKADEMIK_API_KEY'),
+        'api_secret' => env('AKADEMIK_API_SECRET'),
+        'timeout' => (int) env('AKADEMIK_API_TIMEOUT', 5),
+    ],
+
 ];
